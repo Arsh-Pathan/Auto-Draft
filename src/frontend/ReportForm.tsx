@@ -407,24 +407,29 @@ export function ReportForm({
       )}
 
       {isQuotaError && (
-        <div className="rounded border border-amber-200 bg-amber-50 p-4 space-y-3">
-          <h3 className="text-sm font-bold text-amber-800">API Limit Reached</h3>
-          <p className="text-sm text-amber-700">
-            The server&apos;s Gemini API key has run out of quota. To continue using AutoReport, please provide your own free Gemini API key.
+        <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 space-y-3 shadow-sm">
+          <h3 className="text-sm font-bold text-amber-900 flex items-center gap-1.5">
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+            API Limit or Quota Reached Across Gemini Models
+          </h3>
+          <p className="text-sm text-amber-800 leading-relaxed font-medium">
+            The current Gemini API key has run out of quota across all fallback models. <strong className="text-amber-950 underline">Please generate and enter a DIFFERENT API key from a DIFFERENT Google account</strong> to continue immediately.
           </p>
-          <ol className="list-decimal list-inside text-sm text-amber-700 space-y-1">
-            <li>Go to <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer" className="underline font-semibold hover:text-amber-900">Google AI Studio</a>.</li>
-            <li>Sign in and click <strong>Create API key</strong>.</li>
+          <ol className="list-decimal list-inside text-xs text-amber-800 space-y-1 bg-amber-100/60 p-2.5 rounded-lg border border-amber-200">
+            <li>Log into <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer" className="underline font-bold text-amber-950 hover:text-blue-700">Google AI Studio</a> with a <strong>different Google account</strong>.</li>
+            <li>Click <strong>Create API key</strong>.</li>
             <li>Paste your new key below and click Generate again.</li>
           </ol>
           <div>
-            <label className="mb-1 block text-sm font-medium text-amber-900">Your Gemini API Key (Not Saved to Server)</label>
+            <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-amber-900">Enter New Gemini API Key (From Different Account)</label>
             <input
               type="password"
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
-              className="w-full rounded border px-3 py-2 text-sm border-amber-300 shadow-sm focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
-              placeholder="AIzaSy..."
+              className="w-full rounded-xl border border-amber-300 bg-white px-3.5 py-2.5 text-sm font-mono text-gray-900 shadow-sm focus:border-amber-600 focus:outline-none focus:ring-1 focus:ring-amber-600"
+              placeholder="Paste new AIzaSy... key here"
             />
           </div>
         </div>

@@ -21,7 +21,11 @@ export async function POST(req: Request) {
     const processed = await Promise.all(photos.map(processImage));
 
     const buffer = await buildDocx(payload, processed);
-    const filename = reportFilename(payload.meta.date, "docx");
+    const filename = reportFilename(payload.meta.date, "docx", {
+      title: payload.meta.title || payload.ai?.generatedTitle,
+      docType: payload.meta.docType,
+      generatedFilename: payload.ai?.generatedFilename,
+    });
 
     return new NextResponse(new Uint8Array(buffer), {
       headers: {

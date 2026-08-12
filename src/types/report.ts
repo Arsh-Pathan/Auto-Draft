@@ -40,6 +40,7 @@ export const ExtractedMetadataSchema = z.object({
 
 export const ReportDataSchema = z.object({
   generatedTitle: z.string().optional(),
+  generatedFilename: z.string().optional(),
   extractedMetadata: ExtractedMetadataSchema,
   sections: z.array(ReportSectionSchema),
 });

@@ -10,6 +10,7 @@ Return ONLY a JSON object matching this schema. No prose, no markdown, no code f
 
 {
   "generatedTitle": "String (Create a professional, formal academic report title for the event if the user provided a weak one or none at all)",
+  "generatedFilename": "String (Concise clean filename without extension, e.g. 'AIML_Club_Report_Generative_AI_Workshop_2026-08-12')",
   "extractedMetadata": {
     "recipient": "String (If the user specified a recipient like 'To Teacher Guardian', format as formal multi-line address)",
     "senderName": "String (Sender name if mentioned, e.g. 'Arsh Pathan')",
@@ -84,6 +85,7 @@ const REPORT_JSON_SCHEMA = {
   type: "object",
   properties: {
     generatedTitle: { type: "string" },
+    generatedFilename: { type: "string" },
     extractedMetadata: {
       type: "object",
       properties: {

@@ -31,7 +31,11 @@ export async function POST(req: Request) {
     });
     const pdf = await htmlToPdf(html);
 
-    const filename = reportFilename(payload.meta.date, "pdf");
+    const filename = reportFilename(payload.meta.date, "pdf", {
+      title: payload.meta.title || payload.ai?.generatedTitle,
+      docType: payload.meta.docType,
+      generatedFilename: payload.ai?.generatedFilename,
+    });
     return new NextResponse(new Uint8Array(pdf), {
       headers: {
         "Content-Type": "application/pdf",

@@ -290,7 +290,11 @@ function EditorContent() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = reportFilename(form.date, ext);
+      a.download = reportFilename(form.date, ext, {
+        title: form.title || ai.generatedTitle,
+        docType: form.docType,
+        generatedFilename: ai.generatedFilename,
+      });
       document.body.appendChild(a);
       a.click();
       a.remove();

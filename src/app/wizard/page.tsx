@@ -288,10 +288,15 @@ function WizardContent() {
 
         {/* API Key Banner if Error */}
         {error && (error.includes("GEMINI_API_KEY") || error.toLowerCase().includes("quota") || error.includes("API key")) && (
-          <div className="p-5 rounded-2xl border border-amber-200 bg-amber-50/80 space-y-3 shadow-sm">
-            <h3 className="text-sm font-bold text-amber-900 uppercase tracking-wider">Gemini API Key Required</h3>
-            <p className="text-xs text-amber-700 leading-relaxed">
-              The server&apos;s API key is missing or quota has been reached. Enter your free Gemini API key below:
+          <div className="p-5 rounded-2xl border border-amber-300 bg-amber-50 space-y-3 shadow-sm">
+            <h3 className="text-sm font-bold text-amber-900 uppercase tracking-wider flex items-center gap-1.5">
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+              </svg>
+              Gemini API Key Required / Quota Exceeded
+            </h3>
+            <p className="text-xs text-amber-800 leading-relaxed font-medium">
+              The current API key has hit its quota limit across Gemini models. <strong className="text-amber-950 underline">Please enter a DIFFERENT Gemini API key generated from a DIFFERENT Google account</strong> to proceed:
             </p>
             <input
               type="password"
@@ -300,8 +305,8 @@ function WizardContent() {
                 setApiKey(e.target.value);
                 localStorage.setItem("auto_draft_api_key", e.target.value);
               }}
-              className="w-full bg-white border border-amber-300 rounded-lg px-3 py-2 text-sm font-medium focus:border-amber-600 focus:outline-none placeholder-amber-400"
-              placeholder="Paste your API key (AIzaSy...) here"
+              className="w-full bg-white border border-amber-300 rounded-xl px-3.5 py-2.5 text-sm font-mono text-gray-900 focus:border-amber-600 focus:outline-none focus:ring-1 focus:ring-amber-600 placeholder-amber-400"
+              placeholder="Paste new API key (AIzaSy...) from another account"
             />
           </div>
         )}

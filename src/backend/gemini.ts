@@ -33,8 +33,11 @@ type GeminiResponse = {
 
 const MODEL_SEQUENCE = [
   "gemini-2.5-flash",
+  "gemini-2.5-flash-lite",
   "gemini-2.0-flash",
+  "gemini-2.0-flash-lite",
   "gemini-1.5-flash",
+  "gemini-1.5-flash-8b",
   "gemini-1.5-pro",
 ];
 
@@ -58,9 +61,8 @@ export class GeminiService {
       console.warn(`Quota/limit on ${from} → falling back to ${this.model}`);
     } else {
       console.warn(
-        `Quota exhausted on all ${this.models.length} models — cooling down 10s before retrying ${this.models[0]}`
+        `Quota exhausted on all ${this.models.length} models.`
       );
-      await new Promise((resolve) => setTimeout(resolve, 10000));
       this.currentModelIndex = 0;
     }
   }
@@ -73,11 +75,13 @@ export class GeminiService {
   ): Promise<string> {
     const apiKey = userApiKey || process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
     if (!apiKey) {
-      throw new Error("GEMINI_API_KEY is not set. Please provide your own API key to continue.");
+      throw new Error("GEMINI_API_KEY is not set. Please enter a valid Gemini API key to continue.");
     }
 
-    if (retryCount >= this.models.length * 2) {
-      throw new Error("All available Gemini models reached API limits or quota errors.");
+    if (retryCount >= this.models.length) {
+      throw new Error(
+        "QUOTA_EXCEEDED: API limits or quota reached across all Gemini models. Please use a different Gemini API key from a different Google account."
+      );
     }
 
     const systemInstruction = messages.find((m) => m.role === "system")?.content;
