@@ -34,6 +34,8 @@ export const ApplicationDataSchema = z.object({
   applicantName: z.string(),
   applicantDesignation: z.string().describe("e.g., Student Lead, AI & ML Club"),
   applicantDepartment: z.string().describe("e.g., Department of AI & ML, DPCOE"),
+  includePhotoIndices: z.array(z.number()).optional().describe("0-based indices of uploaded photos worth including in the document (empty [] if none are relevant)"),
+  suggestedCaptions: z.array(z.string()).optional().describe("Optional short captions for uploaded photos, in order"),
 });
 
 /* ── 2. Budget Utilization Template ── */
@@ -54,6 +56,8 @@ export const BudgetUtilizationDataSchema = z.object({
   participantReach: z.string(),
   financialEfficiency: z.string(),
   projectDeliverables: z.string(),
+  includePhotoIndices: z.array(z.number()).optional().describe("0-based indices of uploaded photos worth including (empty [] if none are relevant)"),
+  suggestedCaptions: z.array(z.string()).optional().describe("Optional short captions for uploaded photos, in order"),
 });
 
 /* ── 3. Closing Meeting Report Template ── */
@@ -81,6 +85,8 @@ export const ClosingMeetingDataSchema = z.object({
   teamSuggestions: z.array(z.string()).min(1),
   managementSuggestions: z.array(z.string()).min(1),
   attendance: z.array(AttendanceRowSchema).default([]),
+  includePhotoIndices: z.array(z.number()).optional().describe("0-based indices of uploaded photos worth including (empty [] if none are relevant)"),
+  suggestedCaptions: z.array(z.string()).optional().describe("Optional short captions for uploaded photos, in order"),
 });
 
 /* ── 4. Feedback Form Template ── */
@@ -98,6 +104,8 @@ export const FeedbackFormDataSchema = z.object({
     "Thank you for participating in the AI & ML Club initiative. Please provide your valuable feedback below to help us evaluate the session quality, content relevance, and overall organization, allowing us to improve future events and technical workshops."
   ),
   responses: z.array(FeedbackResponseRowSchema).default([]),
+  includePhotoIndices: z.array(z.number()).optional().describe("0-based indices of uploaded photos worth including (empty [] if none are relevant)"),
+  suggestedCaptions: z.array(z.string()).optional().describe("Optional short captions for uploaded photos, in order"),
 });
 
 /* ── 5. Notice Template ── */
@@ -107,6 +115,8 @@ export const NoticeDataSchema = z.object({
   audience: z.string().describe("e.g., All Students & Faculty Members"),
   subject: z.string(),
   bodyParagraphs: z.array(z.string()).min(1),
+  includePhotoIndices: z.array(z.number()).optional().describe("0-based indices of uploaded photos worth including (empty [] if none are relevant)"),
+  suggestedCaptions: z.array(z.string()).optional().describe("Optional short captions for uploaded photos, in order"),
 });
 
 /* ── 6. Project Proposal Template ── */
@@ -154,6 +164,8 @@ export const ProjectProposalDataSchema = z.object({
   academicPapersLink: z.string().default(""),
   librariesDatasheetsLink: z.string().default(""),
   conclusion: z.string(),
+  includePhotoIndices: z.array(z.number()).optional().describe("0-based indices of uploaded photos worth including (empty [] if none are relevant)"),
+  suggestedCaptions: z.array(z.string()).optional().describe("Optional short captions for uploaded photos, in order"),
 });
 
 /* ── 7. Report Template ── */
@@ -182,6 +194,7 @@ export const ReportDataSchema = z.object({
   sessionSummary: z.array(SessionSegmentSchema).min(1),
   outcomesSummary: z.string(),
   conclusion: z.string(),
+  includePhotoIndices: z.array(z.number()).optional().describe("0-based indices of uploaded photos worth including (empty [] if none are relevant)"),
   suggestedCaptions: z.array(z.string()).default([]).describe("Optional short captions for uploaded photos, in order"),
 });
 

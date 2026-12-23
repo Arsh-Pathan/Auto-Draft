@@ -730,6 +730,30 @@ function buildReport(
   ];
 }
 
+function buildOptionalPhotoSection(
+  images: ProcessedImage[],
+  captions: string[]
+): (Paragraph | Table)[] {
+  if (!images || images.length === 0) return [];
+  const slice = images.slice(0, 4);
+  const rows: TableRow[] = [];
+  for (let i = 0; i < slice.length; i += 2) {
+    const cells: TableCell[] = [buildPhotoCell(slice[i], captions[i], i)];
+    if (slice[i + 1]) {
+      cells.push(buildPhotoCell(slice[i + 1], captions[i + 1], i + 1));
+    }
+    rows.push(new TableRow({ cantSplit: true, children: cells }));
+  }
+  return [
+    heading("Attached Images / Supporting Media"),
+    new Table({
+      width: { size: 100, type: WidthType.PERCENTAGE },
+      borders: ALL_BORDERS,
+      rows,
+    }),
+  ];
+}
+
 export async function buildDocx(
   payload: DocumentPayload,
   images: ProcessedImage[] = []
@@ -740,22 +764,40 @@ export async function buildDocx(
   let body: (Paragraph | Table)[] = [];
   switch (payload.docType) {
     case "application":
-      body = buildApplication(payload.data as ApplicationData);
+      body = [
+        ...buildApplication(payload.data as ApplicationData),
+        ...buildOptionalPhotoSection(images, captions),
+      ];
       break;
     case "budget_utilization":
-      body = buildBudgetUtilization(payload.data as BudgetUtilizationData, payload.signatories);
+      body = [
+        ...buildBudgetUtilization(payload.data as BudgetUtilizationData, payload.signatories),
+        ...buildOptionalPhotoSection(images, captions),
+      ];
       break;
     case "closing_meeting":
-      body = buildClosingMeeting(payload.data as ClosingMeetingData);
+      body = [
+        ...buildClosingMeeting(payload.data as ClosingMeetingData),
+        ...buildOptionalPhotoSection(images, captions),
+      ];
       break;
     case "feedback_form":
-      body = buildFeedbackForm(payload.data as FeedbackFormData);
+      body = [
+        ...buildFeedbackForm(payload.data as FeedbackFormData),
+        ...buildOptionalPhotoSection(images, captions),
+      ];
       break;
     case "notice":
-      body = buildNotice(payload.data as NoticeData, payload.signatories);
+      body = [
+        ...buildNotice(payload.data as NoticeData, payload.signatories),
+        ...buildOptionalPhotoSection(images, captions),
+      ];
       break;
     case "project_proposal":
-      body = buildProjectProposal(payload.data as ProjectProposalData, payload.signatories);
+      body = [
+        ...buildProjectProposal(payload.data as ProjectProposalData, payload.signatories),
+        ...buildOptionalPhotoSection(images, captions),
+      ];
       break;
     case "report":
       body = buildReport(payload.data as ReportData, payload.signatories, images, captions);

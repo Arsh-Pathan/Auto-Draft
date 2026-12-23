@@ -32,10 +32,13 @@ export interface EngineGenerateResult<T extends DocType = DocType> {
 }
 
 const BASE_ACCURACY_RULES = `
-ACCURACY & RELIABILITY MANDATES:
+ACCURACY, OPTIONAL FIELDS & MINIMAL-CHANGE MANDATES:
 - Tone: Formal, objective, academic English (Indian English conventions where appropriate). No emojis or marketing fluff.
 - Fact Preservation: NEVER alter, omit, or invent specific names, dates, venues, participant counts, budget amounts, links, or designations provided by the user. Copy them verbatim.
-- Unknown Fields: If a detail is not provided by the user and is required, use a clean bracketed placeholder like "[To be confirmed]" or empty string "" instead of fabricating fake names or numbers.
+- Not All Fields Are Compulsory: Leave unmentioned, irrelevant, or non-applicable fields empty ("" or []) instead of inventing facts or cluttering the document with forced placeholders.
+- Prompt-Directed Format Flexibility: You may alter paragraph wording, tone, length, or structure ONLY when explicitly instructed by the user's prompt.
+- Strict Minimal-Change Rule: When editing an existing document, if the user did NOT prompt you to change a field, section, or paragraph, preserve it EXACTLY as-is without rewriting or altering it.
+- Smart Image Inclusion: If images are attached, inspect each one and decide whether it is genuinely relevant and appropriate for this document type. Put only the 0-based indices of images that should appear into "includePhotoIndices" (use [] if none fit, e.g., an unrelated screenshot on a formal application). Provide concise descriptive captions in "suggestedCaptions".
 - Schema Discipline: Return strictly valid JSON conforming exactly to the provided schema. No markdown fences or commentary outside JSON.
 `;
 

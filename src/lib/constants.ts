@@ -69,7 +69,8 @@ export const TEMPLATE_REGISTRY: Record<DocType, TemplateInfo> = {
     templateFile: "AI & ML - Application Template.docx",
     description:
       "Formal permission/request letter addressed to authorities with recipient block, subject, bulleted activity details, and applicant signature.",
-    supportsPhotos: false,
+    supportsPhotos: true,
+    photoHint: "Optional — Gemini decides whether to include relevant images or omit them.",
     accent: "indigo",
   },
   budget_utilization: {
@@ -80,7 +81,8 @@ export const TEMPLATE_REGISTRY: Record<DocType, TemplateInfo> = {
     templateFile: "AI & ML - Budget Utilization Template.docx",
     description:
       "Itemized expense breakdown table with auto-calculated totals, receipt links, verification status, key outcomes, and 2 signatories.",
-    supportsPhotos: false,
+    supportsPhotos: true,
+    photoHint: "Optional — e.g. bills/receipts or event snapshots; Gemini decides which to include.",
     accent: "emerald",
   },
   closing_meeting: {
@@ -91,7 +93,8 @@ export const TEMPLATE_REGISTRY: Record<DocType, TemplateInfo> = {
     templateFile: "AI & ML - Closing Meeting Report Template.docx",
     description:
       "Post-event closing meeting report with timing summary, challenges, team & management recommendations, and faculty attendance table.",
-    supportsPhotos: false,
+    supportsPhotos: true,
+    photoHint: "Optional — Gemini decides whether to include relevant images or omit them.",
     accent: "teal",
   },
   feedback_form: {
@@ -102,7 +105,8 @@ export const TEMPLATE_REGISTRY: Record<DocType, TemplateInfo> = {
     templateFile: "AI & ML - Feedback Form Template.docx",
     description:
       "Printable participant feedback collection sheet with overview and 15-row response table (or pre-filled participant responses).",
-    supportsPhotos: false,
+    supportsPhotos: true,
+    photoHint: "Optional — Gemini decides whether to include relevant images or omit them.",
     accent: "amber",
   },
   notice: {
@@ -113,7 +117,8 @@ export const TEMPLATE_REGISTRY: Record<DocType, TemplateInfo> = {
     templateFile: "AI & ML - Notice Template.docx",
     description:
       "Official circular/notice with Date, To, Subject, justified announcement body, and 3 institutional signatories.",
-    supportsPhotos: false,
+    supportsPhotos: true,
+    photoHint: "Optional — e.g. event poster or banner; Gemini decides whether to include it.",
     accent: "rose",
   },
   project_proposal: {
@@ -125,7 +130,7 @@ export const TEMPLATE_REGISTRY: Record<DocType, TemplateInfo> = {
     description:
       "Comprehensive technical proposal covering classification, architecture, budget table, 30-day milestones, visual diagrams, and references.",
     supportsPhotos: true,
-    photoHint: "Optional architecture diagram, circuit schematic, or CAD/prototype photos.",
+    photoHint: "Optional — architecture diagrams, schematics, or prototype photos; Gemini decides which to include.",
     accent: "violet",
   },
 };

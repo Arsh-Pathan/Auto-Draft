@@ -583,6 +583,26 @@ function renderReport(
   `;
 }
 
+function renderOptionalPhotos(photos: UploadedPhoto[]): string {
+  if (!photos || photos.length === 0) return "";
+  const cells = photos.slice(0, 4).map(
+    (p, idx) => `<td>
+      <img src="${p.dataUrl}" alt="${escapeHtml(p.caption || `Attachment ${idx + 1}`)}" />
+      ${p.caption ? `<div class="photo-caption">${escapeHtml(p.caption)}</div>` : ""}
+    </td>`
+  );
+  const rows: string[] = [];
+  for (let i = 0; i < cells.length; i += 2) {
+    rows.push(`<tr>${cells[i]}${cells[i + 1] ?? ""}</tr>`);
+  }
+  return `
+    <h2 class="section-heading" style="margin-top: 16pt;">Attached Images / Supporting Media</h2>
+    <table class="photo-grid">
+      <tbody>${rows.join("")}</tbody>
+    </table>
+  `;
+}
+
 export function renderDocumentHtml(
   payload: DocumentPayload,
   options: RenderOptions = {}
@@ -594,19 +614,24 @@ export function renderDocumentHtml(
   let bodyHtml = "";
   switch (payload.docType) {
     case "application":
-      bodyHtml = renderApplication(payload.data as ApplicationData);
+      bodyHtml = renderApplication(payload.data as ApplicationData) + renderOptionalPhotos(photos);
       break;
     case "budget_utilization":
-      bodyHtml = renderBudgetUtilization(payload.data as BudgetUtilizationData, payload.signatories);
+      bodyHtml =
+        renderBudgetUtilization(payload.data as BudgetUtilizationData, payload.signatories) +
+        renderOptionalPhotos(photos);
       break;
     case "closing_meeting":
-      bodyHtml = renderClosingMeeting(payload.data as ClosingMeetingData);
+      bodyHtml =
+        renderClosingMeeting(payload.data as ClosingMeetingData) + renderOptionalPhotos(photos);
       break;
     case "feedback_form":
-      bodyHtml = renderFeedbackForm(payload.data as FeedbackFormData);
+      bodyHtml =
+        renderFeedbackForm(payload.data as FeedbackFormData) + renderOptionalPhotos(photos);
       break;
     case "notice":
-      bodyHtml = renderNotice(payload.data as NoticeData, payload.signatories);
+      bodyHtml =
+        renderNotice(payload.data as NoticeData, payload.signatories) + renderOptionalPhotos(photos);
       break;
     case "project_proposal":
       bodyHtml = renderProjectProposal(

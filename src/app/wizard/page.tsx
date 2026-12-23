@@ -150,17 +150,29 @@ function WizardInner() {
       payload.data = json.data;
 
       if (photos.length > 0) {
-        const aiCaptions =
-          docType === "report" && Array.isArray(json.data?.suggestedCaptions)
-            ? (json.data.suggestedCaptions as string[])
-            : [];
-        payload.photos = photos.map((p, idx) => ({
-          id: p.id,
-          name: p.file.name,
-          mime: p.file.type || "image/jpeg",
-          dataUrl: p.dataUrl,
-          caption: p.caption.trim() || aiCaptions[idx] || "",
-        }));
+        const d = (json.data || {}) as {
+          includePhotoIndices?: number[];
+          suggestedCaptions?: string[];
+        };
+        const aiCaptions = Array.isArray(d.suggestedCaptions) ? d.suggestedCaptions : [];
+        const hasDecision = Array.isArray(d.includePhotoIndices);
+        const keepSet = hasDecision
+          ? new Set(d.includePhotoIndices!.filter((n) => typeof n === "number" && n >= 0 && n < photos.length))
+          : null;
+
+        payload.photos = photos
+          .map((p, idx) => ({
+            idx,
+            item: {
+              id: p.id,
+              name: p.file.name,
+              mime: p.file.type || "image/jpeg",
+              dataUrl: p.dataUrl,
+              caption: p.caption.trim() || aiCaptions[idx] || "",
+            },
+          }))
+          .filter(({ idx }) => (keepSet ? keepSet.has(idx) : true))
+          .map(({ item }) => item);
       }
 
       localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
