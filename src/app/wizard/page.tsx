@@ -8,7 +8,6 @@ import {
   ArrowLeft,
   FileEdit,
   Loader2,
-  KeyRound,
   AlertCircle,
   ClipboardPaste,
   SlidersHorizontal,
@@ -16,11 +15,16 @@ import {
 import { TEMPLATE_LIST, TEMPLATE_REGISTRY, type DocType } from "@/lib/constants";
 import { createDefaultPayload } from "@/lib/defaults";
 import { ImageDropzone, type LocalPhoto } from "@/frontend/ImageDropzone";
+import {
+  ApiKeyManager,
+  getOrderedKeyStrings,
+  loadSavedApiKeys,
+  type SavedApiKey,
+} from "@/frontend/ApiKeyManager";
 import { isoToday } from "@/lib/utils";
 
 const STORAGE_KEY = "autodraft_v2_payload";
 const INTERACTION_KEY = "autodraft_v2_interaction_id";
-const API_KEY_STORAGE = "autodraft_gemini_api_key";
 
 type InputMode = "quick" | "form";
 
@@ -60,14 +64,15 @@ function WizardInner() {
   const [extraInstruction, setExtraInstruction] = useState("");
 
   const [photos, setPhotos] = useState<LocalPhoto[]>([]);
-  const [apiKey, setApiKey] = useState("");
-  const [showKeyInput, setShowKeyInput] = useState(false);
+  const [apiKeys, setApiKeys] = useState<SavedApiKey[]>([]);
+  const [activeKeyId, setActiveKeyId] = useState<string | undefined>(undefined);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const savedKey = localStorage.getItem(API_KEY_STORAGE);
-    if (savedKey) setApiKey(savedKey);
+    const saved = loadSavedApiKeys();
+    setApiKeys(saved);
+    if (saved[0]) setActiveKeyId(saved[0].id);
   }, []);
 
   const tpl = TEMPLATE_REGISTRY[docType];
@@ -123,7 +128,7 @@ function WizardInner() {
           formValues,
           instruction: combinedInstruction || undefined,
           photoCaptions: photos.map((p) => p.caption),
-          apiKey: apiKey || undefined,
+          apiKeys: getOrderedKeyStrings(apiKeys, activeKeyId),
         })
       );
       photos.forEach((p) => fd.append("photos", p.file, p.file.name));
@@ -132,13 +137,6 @@ function WizardInner() {
       const json = await res.json();
 
       if (!res.ok || !json.ok) {
-        if (
-          res.status === 429 ||
-          String(json.error || "").includes("API_KEY") ||
-          String(json.error || "").includes("QUOTA")
-        ) {
-          setShowKeyInput(true);
-        }
         throw new Error(json.error || "Generation failed");
       }
 
@@ -396,29 +394,13 @@ function WizardInner() {
             </div>
           )}
 
-          {/* Optional API key override */}
-          <div className="pt-2 border-t border-slate-100">
-            <button
-              type="button"
-              onClick={() => setShowKeyInput((s) => !s)}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800"
-            >
-              <KeyRound className="h-3.5 w-3.5" />
-              {showKeyInput ? "Hide Custom Gemini API Key" : "Use Custom Gemini API Key (Optional)"}
-            </button>
-            {showKeyInput && (
-              <input
-                type="password"
-                value={apiKey}
-                onChange={(e) => {
-                  setApiKey(e.target.value);
-                  localStorage.setItem(API_KEY_STORAGE, e.target.value);
-                }}
-                placeholder="AIzaSy... (overrides server GEMINI_API_KEY)"
-                className="mt-2 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-mono focus:border-blue-600 focus:outline-none"
-              />
-            )}
-          </div>
+          {/* Multi-API Key Pool with Auto-Failover */}
+          <ApiKeyManager
+            keys={apiKeys}
+            onChange={setApiKeys}
+            activeId={activeKeyId}
+            onSelectActive={setActiveKeyId}
+          />
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-3 pt-3 border-t border-slate-100">
             <button

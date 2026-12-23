@@ -20,10 +20,15 @@ import { DocumentEditorForm } from "@/frontend/DocumentEditorForm";
 import { AIChatPanel } from "@/frontend/AIChatPanel";
 import { LivePreview } from "@/frontend/LivePreview";
 import { ImageDropzone, type LocalPhoto } from "@/frontend/ImageDropzone";
+import {
+  ApiKeyManager,
+  getOrderedKeyStrings,
+  loadSavedApiKeys,
+  type SavedApiKey,
+} from "@/frontend/ApiKeyManager";
 
 const STORAGE_KEY = "autodraft_v2_payload";
 const INTERACTION_KEY = "autodraft_v2_interaction_id";
-const API_KEY_STORAGE = "autodraft_gemini_api_key";
 
 function EditorInner() {
   const params = useSearchParams();
@@ -36,7 +41,8 @@ function EditorInner() {
   );
   const [photos, setPhotos] = useState<LocalPhoto[]>([]);
   const [interactionId, setInteractionId] = useState<string | undefined>(undefined);
-  const [apiKey, setApiKey] = useState("");
+  const [apiKeys, setApiKeys] = useState<SavedApiKey[]>([]);
+  const [activeKeyId, setActiveKeyId] = useState<string | undefined>(undefined);
   const [savedNotice, setSavedNotice] = useState(false);
   const [busyExport, setBusyExport] = useState<"pdf" | "docx" | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -44,8 +50,9 @@ function EditorInner() {
 
   useEffect(() => {
     try {
-      const savedKey = localStorage.getItem(API_KEY_STORAGE);
-      if (savedKey) setApiKey(savedKey);
+      const saved = loadSavedApiKeys();
+      setApiKeys(saved);
+      if (saved[0]) setActiveKeyId(saved[0].id);
 
       const savedInteraction = localStorage.getItem(INTERACTION_KEY);
       if (savedInteraction) setInteractionId(savedInteraction);
@@ -270,12 +277,19 @@ function EditorInner() {
             onUpdateData={(next: AnyDocumentData) =>
               setPayload((prev) => ({ ...prev, data: next }))
             }
-            apiKey={apiKey}
+            apiKeys={getOrderedKeyStrings(apiKeys, activeKeyId)}
             interactionId={interactionId}
             onInteractionId={(id) => {
               setInteractionId(id);
               if (id) localStorage.setItem(INTERACTION_KEY, id);
             }}
+          />
+
+          <ApiKeyManager
+            keys={apiKeys}
+            onChange={setApiKeys}
+            activeId={activeKeyId}
+            onSelectActive={setActiveKeyId}
           />
 
           {tpl.supportsPhotos && (

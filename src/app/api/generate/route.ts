@@ -17,6 +17,7 @@ type GenerateRequestBody = {
   previousInteractionId?: string;
   photoCaptions?: string[];
   apiKey?: string;
+  apiKeys?: string[];
 };
 
 export async function POST(req: Request) {
@@ -61,6 +62,7 @@ export async function POST(req: Request) {
       previousInteractionId: body.previousInteractionId,
       images,
       apiKey: body.apiKey,
+      apiKeys: body.apiKeys,
     });
 
     return NextResponse.json({
@@ -69,6 +71,7 @@ export async function POST(req: Request) {
       interactionId: result.interactionId,
       modelUsed: result.modelUsed,
       retriedValidation: result.retriedValidation,
+      apiKeyIndexUsed: result.apiKeyIndexUsed,
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unknown generation error";

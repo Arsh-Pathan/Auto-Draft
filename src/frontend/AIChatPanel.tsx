@@ -16,7 +16,7 @@ type Props = {
   docType: DocType;
   data: AnyDocumentData;
   onUpdateData: (next: AnyDocumentData) => void;
-  apiKey: string;
+  apiKeys: string[];
   interactionId?: string;
   onInteractionId: (id?: string) => void;
 };
@@ -25,7 +25,7 @@ export function AIChatPanel({
   docType,
   data,
   onUpdateData,
-  apiKey,
+  apiKeys,
   interactionId,
   onInteractionId,
 }: Props) {
@@ -66,7 +66,7 @@ export function AIChatPanel({
           currentData: data,
           instruction: prompt,
           previousInteractionId: interactionId,
-          apiKey: apiKey || undefined,
+          apiKeys: apiKeys.length > 0 ? apiKeys : undefined,
         }),
       });
       const json = await res.json();

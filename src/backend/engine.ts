@@ -22,6 +22,7 @@ export interface EngineGenerateRequest<T extends DocType = DocType> {
   images?: EngineImageInput[];
   previousInteractionId?: string;
   apiKey?: string;
+  apiKeys?: string[];
 }
 
 export interface EngineGenerateResult<T extends DocType = DocType> {
@@ -29,6 +30,7 @@ export interface EngineGenerateResult<T extends DocType = DocType> {
   interactionId?: string;
   modelUsed: string;
   retriedValidation: boolean;
+  apiKeyIndexUsed: number;
 }
 
 const BASE_ACCURACY_RULES = `
@@ -213,22 +215,50 @@ function getThinkingLevel(docType: DocType): "low" | "medium" {
   return "low";
 }
 
-export async function generateStructuredDocument<T extends DocType>(
-  req: EngineGenerateRequest<T>
-): Promise<EngineGenerateResult<T>> {
-  const apiKey =
-    req.apiKey?.trim() ||
+function isKeyAuthError(err: unknown): boolean {
+  const msg = (err instanceof Error ? err.message : String(err)).toLowerCase();
+  return (
+    msg.includes("api_key_invalid") ||
+    msg.includes("api key not valid") ||
+    msg.includes("permission_denied") ||
+    msg.includes("401") ||
+    msg.includes("403")
+  );
+}
+
+function collectApiKeys(req: EngineGenerateRequest): string[] {
+  const list: string[] = [];
+  if (Array.isArray(req.apiKeys)) {
+    for (const k of req.apiKeys) {
+      if (k?.trim()) list.push(k.trim());
+    }
+  }
+  if (req.apiKey?.trim()) list.push(req.apiKey.trim());
+  const envMulti = process.env.GEMINI_API_KEYS;
+  if (envMulti) {
+    for (const k of envMulti.split(",")) {
+      if (k.trim()) list.push(k.trim());
+    }
+  }
+  const envSingle =
     process.env.GEMINI_API_KEY ||
     process.env.GOOGLE_API_KEY ||
     process.env.GOOGLE_GENAI_API_KEY;
+  if (envSingle?.trim()) list.push(envSingle.trim());
+  return Array.from(new Set(list));
+}
 
-  if (!apiKey) {
+export async function generateStructuredDocument<T extends DocType>(
+  req: EngineGenerateRequest<T>
+): Promise<EngineGenerateResult<T>> {
+  const apiKeys = collectApiKeys(req);
+
+  if (apiKeys.length === 0) {
     throw new Error(
-      "GEMINI_API_KEY_MISSING: No Gemini API key configured. Please enter your Gemini API key to generate documents."
+      "GEMINI_API_KEY_MISSING: No Gemini API key configured. Please add at least one Gemini API key to generate documents."
     );
   }
 
-  const client = new GoogleGenAI({ apiKey });
   const schema = DOC_SCHEMAS[req.docType];
   const jsonSchema = getGeminiJsonSchema(req.docType);
   const systemInstruction = SYSTEM_PROMPTS[req.docType];
@@ -238,108 +268,120 @@ export async function generateStructuredDocument<T extends DocType>(
   const models = Array.from(new Set([DEFAULT_GEMINI_MODEL, ...GEMINI_MODELS]));
   let lastError: unknown = null;
 
-  for (const model of models) {
-    try {
-      const contentParts: Array<
-        | { type: "text"; text: string }
-        | { type: "image"; mime_type: string; data: string }
-      > = [{ type: "text", text: promptText }];
+  for (let keyIdx = 0; keyIdx < apiKeys.length; keyIdx++) {
+    const client = new GoogleGenAI({ apiKey: apiKeys[keyIdx] });
+    // Note: previous_interaction_id belongs to the originating account/key
+    const canReuseInteraction = keyIdx === 0 && Boolean(req.previousInteractionId);
 
-      if (req.images && req.images.length > 0) {
-        for (const img of req.images) {
-          contentParts.push({
-            type: "image",
-            mime_type: img.mimeType,
-            data: img.base64,
-          });
+    for (const model of models) {
+      try {
+        const contentParts: Array<
+          | { type: "text"; text: string }
+          | { type: "image"; mime_type: string; data: string }
+        > = [{ type: "text", text: promptText }];
+
+        if (req.images && req.images.length > 0) {
+          for (const img of req.images) {
+            contentParts.push({
+              type: "image",
+              mime_type: img.mimeType,
+              data: img.base64,
+            });
+          }
         }
-      }
 
-      const interaction = await client.interactions.create({
-        model,
-        input: contentParts,
-        system_instruction: systemInstruction,
-        ...(req.previousInteractionId
-          ? { previous_interaction_id: req.previousInteractionId }
-          : {}),
-        generation_config: {
-          temperature: 0.2,
-          thinking_level: thinkingLevel,
-        },
-        response_format: {
-          type: "text",
-          mime_type: "application/json",
-          schema: jsonSchema,
-        },
-      });
+        const interaction = await client.interactions.create({
+          model,
+          input: contentParts,
+          system_instruction: systemInstruction,
+          ...(canReuseInteraction
+            ? { previous_interaction_id: req.previousInteractionId }
+            : {}),
+          generation_config: {
+            temperature: 0.2,
+            thinking_level: thinkingLevel,
+          },
+          response_format: {
+            type: "text",
+            mime_type: "application/json",
+            schema: jsonSchema,
+          },
+        });
 
-      const rawText = extractOutputText(interaction);
-      if (!rawText.trim()) {
-        throw new Error(`Empty response from ${model}`);
-      }
+        const rawText = extractOutputText(interaction);
+        if (!rawText.trim()) {
+          throw new Error(`Empty response from ${model}`);
+        }
 
-      const parsedJson = safeParseJson(rawText);
-      const checked = schema.safeParse(parsedJson);
+        const parsedJson = safeParseJson(rawText);
+        const checked = schema.safeParse(parsedJson);
 
-      if (checked.success) {
+        if (checked.success) {
+          return {
+            data: checked.data as DocumentDataMap[T],
+            interactionId: (interaction as { id?: string }).id,
+            modelUsed: model,
+            retriedValidation: false,
+            apiKeyIndexUsed: keyIdx,
+          };
+        }
+
+        // Self-healing validation retry once on the same model/key
+        const issues = checked.error.issues
+          .map((i) => `- ${i.path.join(".") || "(root)"}: ${i.message}`)
+          .join("\n");
+
+        const retryInteraction = await client.interactions.create({
+          model,
+          input: `Your previous JSON failed schema validation with these errors:\n${issues}\n\nReturn a corrected JSON object that strictly satisfies the schema and preserves all facts.`,
+          system_instruction: systemInstruction,
+          ...((interaction as { id?: string }).id
+            ? { previous_interaction_id: (interaction as { id?: string }).id }
+            : {}),
+          generation_config: {
+            temperature: 0.1,
+            thinking_level: "low",
+          },
+          response_format: {
+            type: "text",
+            mime_type: "application/json",
+            schema: jsonSchema,
+          },
+        });
+
+        const retryText = extractOutputText(retryInteraction);
+        const retryParsed = schema.safeParse(safeParseJson(retryText));
+
+        if (!retryParsed.success) {
+          throw new Error(
+            `Validation failed after retry on ${model}: ${retryParsed.error.message}`
+          );
+        }
+
         return {
-          data: checked.data as DocumentDataMap[T],
-          interactionId: (interaction as { id?: string }).id,
+          data: retryParsed.data as DocumentDataMap[T],
+          interactionId: (retryInteraction as { id?: string }).id,
           modelUsed: model,
-          retriedValidation: false,
+          retriedValidation: true,
+          apiKeyIndexUsed: keyIdx,
         };
+      } catch (err) {
+        lastError = err;
+        if (isKeyAuthError(err)) {
+          console.warn(`[Gemini Engine] API key #${keyIdx + 1} invalid/unauthorized, switching to next key...`);
+          break; // Jump straight to next key
+        }
+        if (isQuotaOrModelError(err)) {
+          console.warn(`[Gemini Engine] Key #${keyIdx + 1} model ${model} unavailable/quota hit, trying next...`);
+          continue;
+        }
+        throw err;
       }
-
-      // Self-healing validation retry once on the same model using previous_interaction_id
-      const issues = checked.error.issues
-        .map((i) => `- ${i.path.join(".") || "(root)"}: ${i.message}`)
-        .join("\n");
-
-      const retryInteraction = await client.interactions.create({
-        model,
-        input: `Your previous JSON failed schema validation with these errors:\n${issues}\n\nReturn a corrected JSON object that strictly satisfies the schema and preserves all facts.`,
-        system_instruction: systemInstruction,
-        ...((interaction as { id?: string }).id
-          ? { previous_interaction_id: (interaction as { id?: string }).id }
-          : {}),
-        generation_config: {
-          temperature: 0.1,
-          thinking_level: "low",
-        },
-        response_format: {
-          type: "text",
-          mime_type: "application/json",
-          schema: jsonSchema,
-        },
-      });
-
-      const retryText = extractOutputText(retryInteraction);
-      const retryParsed = schema.safeParse(safeParseJson(retryText));
-
-      if (!retryParsed.success) {
-        throw new Error(
-          `Validation failed after retry on ${model}: ${retryParsed.error.message}`
-        );
-      }
-
-      return {
-        data: retryParsed.data as DocumentDataMap[T],
-        interactionId: (retryInteraction as { id?: string }).id,
-        modelUsed: model,
-        retriedValidation: true,
-      };
-    } catch (err) {
-      lastError = err;
-      if (isQuotaOrModelError(err)) {
-        console.warn(`[Gemini Engine] Model ${model} unavailable/quota hit, trying next...`);
-        continue;
-      }
-      throw err;
     }
   }
 
   throw new Error(
-    `QUOTA_EXCEEDED: All configured Gemini models (${models.join(", ")}) failed or reached quota. Last error: ${
+    `QUOTA_EXCEEDED: All ${apiKeys.length} API key(s) across models (${models.join(", ")}) failed or reached quota. Last error: ${
       lastError instanceof Error ? lastError.message : String(lastError)
     }`
   );
