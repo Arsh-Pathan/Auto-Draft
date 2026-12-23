@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { buildDocx } from "@/backend/docx";
 import { processImage } from "@/services/imagePipeline";
-import { reportFilename, rfc5987 } from "@/utils/filename";
-import type { ReportPayload } from "@/types/report";
+import { buildExportFilename, rfc5987 } from "@/lib/utils";
+import type { DocumentPayload } from "@/lib/schemas";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -10,22 +10,23 @@ export const maxDuration = 60;
 
 export async function POST(req: Request) {
   try {
-    const form = await req.formData();
-    const payloadRaw = form.get("payload");
-    if (typeof payloadRaw !== "string") {
-      return NextResponse.json({ ok: false, error: "missing payload" }, { status: 400 });
+    const fd = await req.formData();
+    const raw = fd.get("payload");
+    if (typeof raw !== "string") {
+      return NextResponse.json({ ok: false, error: "Missing payload" }, { status: 400 });
     }
-    const payload = JSON.parse(payloadRaw) as ReportPayload;
+    const payload = JSON.parse(raw) as DocumentPayload;
 
-    const photos = form.getAll("photos").filter((v): v is File => v instanceof File);
-    const processed = await Promise.all(photos.map(processImage));
+    const files = fd.getAll("photos").filter((v): v is File => v instanceof File);
+    const processed = files.length > 0 ? await Promise.all(files.map(processImage)) : [];
 
     const buffer = await buildDocx(payload, processed);
-    const filename = reportFilename(payload.meta.date, "docx", {
-      title: payload.meta.title || payload.ai?.generatedTitle,
-      docType: payload.meta.docType,
-      generatedFilename: payload.ai?.generatedFilename,
-    });
+    const filename = buildExportFilename(
+      payload.docType,
+      "docx",
+      payload.data?.filename,
+      payload.header?.date
+    );
 
     return new NextResponse(new Uint8Array(buffer), {
       headers: {
@@ -36,7 +37,7 @@ export async function POST(req: Request) {
       },
     });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Unknown error";
+    const message = err instanceof Error ? err.message : "DOCX generation failed";
     return NextResponse.json({ ok: false, error: message }, { status: 500 });
   }
 }

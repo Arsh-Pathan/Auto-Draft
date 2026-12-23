@@ -73,7 +73,8 @@ async function getBrowser(): Promise<Browser> {
     try {
       const browser = await puppeteer.launch({
         headless: true,
-        channel,
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        channel: channel as any,
         args: launchArgs,
       });
       g.__autoReportBrowser = browser;

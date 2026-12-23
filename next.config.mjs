@@ -13,7 +13,7 @@ const nextConfig = {
     },
   },
   outputFileTracingRoot: __dirname,
-  serverExternalPackages: ["puppeteer", "docx", "image-size"],
+  serverExternalPackages: ["puppeteer", "docx", "image-size", "@google/adk"],
 };
 
 export default nextConfig;

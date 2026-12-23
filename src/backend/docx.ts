@@ -5,726 +5,771 @@ import {
   AlignmentType,
   BorderStyle,
   Document,
-  Footer,
-  HeadingLevel,
   ImageRun,
   Packer,
   PageOrientation,
   Paragraph,
+  ShadingType,
   Table,
   TableCell,
   TableRow,
   TextRun,
-  UnderlineType,
   VerticalAlign,
   WidthType,
 } from "docx";
-import type { ReportPayload } from "@/types/report";
-import { formatDateShort } from "@/utils/formatDate";
+import {
+  CLUB_NAME,
+  COLLEGE_NAME,
+  COLLEGE_SOCIETY,
+  DEFAULT_SIGNATORIES,
+  TEMPLATE_REGISTRY,
+} from "@/lib/constants";
+import type {
+  ApplicationData,
+  BudgetUtilizationData,
+  ClosingMeetingData,
+  DocumentPayload,
+  FeedbackFormData,
+  NoticeData,
+  ProjectProposalData,
+  ReportData,
+} from "@/lib/schemas";
+import { formatDateShort, formatINR } from "@/lib/utils";
 import { scaleToMaxWidth, type ProcessedImage } from "@/services/imagePipeline";
 
-
-
-
-const BORDER = {
-  style: BorderStyle.SINGLE,
-  size: 6,
-  color: "000000",
-};
+const FONT = "Arial";
+const THIN_BORDER = { style: BorderStyle.SINGLE, size: 8, color: "000000" };
+const NONE_BORDER = { style: BorderStyle.NONE, size: 0, color: "FFFFFF" };
 
 const ALL_BORDERS = {
-  top: BORDER,
-  bottom: BORDER,
-  left: BORDER,
-  right: BORDER,
+  top: THIN_BORDER,
+  bottom: THIN_BORDER,
+  left: THIN_BORDER,
+  right: THIN_BORDER,
 };
 
-function headerCell(text: string, opts: { rowSpan?: number; width?: number; alignLeft?: boolean } = {}): TableCell {
-  return new TableCell({
-    rowSpan: opts.rowSpan,
-    width: opts.width ? { size: opts.width, type: WidthType.PERCENTAGE } : undefined,
-    verticalAlign: VerticalAlign.CENTER,
-    margins: { top: 100, bottom: 100, left: 100, right: 100 },
+const NO_BORDERS = {
+  top: NONE_BORDER,
+  bottom: NONE_BORDER,
+  left: NONE_BORDER,
+  right: NONE_BORDER,
+  insideHorizontal: NONE_BORDER,
+  insideVertical: NONE_BORDER,
+};
+
+function p(
+  text: string,
+  opts: {
+    bold?: boolean;
+    size?: number;
+    align?: (typeof AlignmentType)[keyof typeof AlignmentType];
+    before?: number;
+    after?: number;
+    color?: string;
+    keepNext?: boolean;
+  } = {}
+): Paragraph {
+  return new Paragraph({
+    alignment: opts.align ?? AlignmentType.JUSTIFIED,
+    keepNext: opts.keepNext,
+    spacing: { before: opts.before ?? 0, after: opts.after ?? 120, line: 276 },
     children: [
-      new Paragraph({
-        alignment: opts.alignLeft ? AlignmentType.LEFT : AlignmentType.CENTER,
-        children: [new TextRun({ text, bold: true, font: "Calibri", size: 24 })],
+      new TextRun({
+        text,
+        bold: opts.bold,
+        font: FONT,
+        size: opts.size ?? 21, // 10.5pt
+        color: opts.color,
       }),
     ],
   });
 }
 
-
-
-async function buildHeaderBlock(): Promise<(Paragraph | Table)[]> {
-  try {
-    const logoPng = await readFile(join(process.cwd(), "public", "logo.png"));
-    
-    const headerBorder = {
-      top: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
-      bottom: { style: BorderStyle.SINGLE, size: 12, color: "000000" },
-      left: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
-      right: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
-      insideHorizontal: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
-      insideVertical: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
-    };
-
-    const headerLayoutTable = new Table({
-      width: { size: 100, type: WidthType.PERCENTAGE },
-      borders: headerBorder,
-      margins: { bottom: 200 },
-      rows: [
-        new TableRow({
-          children: [
-            new TableCell({
-              width: { size: 25, type: WidthType.PERCENTAGE },
-              verticalAlign: VerticalAlign.CENTER,
-              margins: { left: 100, bottom: 200 },
-              children: [
-                new Paragraph({
-                  alignment: AlignmentType.LEFT,
-                  children: [
-                    new ImageRun({
-                      data: logoPng,
-                      transformation: { width: 110, height: 95 },
-                      type: "png",
-                    }),
-                  ],
-                }),
-              ],
-            }),
-            new TableCell({
-              width: { size: 75, type: WidthType.PERCENTAGE },
-              verticalAlign: VerticalAlign.CENTER,
-              margins: { bottom: 200, left: 1200 },
-              children: [
-                new Paragraph({
-                  alignment: AlignmentType.LEFT,
-                  spacing: { after: 40 },
-                  children: [new TextRun({ text: "DHOLE PATIL COLLEGE OF ENGINEERING", bold: true, size: 28, font: "Calibri" })],
-                }),
-                new Paragraph({
-                  alignment: AlignmentType.LEFT,
-                  spacing: { after: 20 },
-                  children: [new TextRun({ text: "Accredited with Grade A+ by NAAC", bold: true, size: 15, font: "Calibri" })],
-                }),
-                new Paragraph({
-                  alignment: AlignmentType.LEFT,
-                  spacing: { after: 20 },
-                  children: [new TextRun({ text: "ISO 9001:2015 Certified Institute, Approved by A.I.C.T.E New Delhi,", bold: true, size: 15, font: "Calibri" })],
-                }),
-                new Paragraph({
-                  alignment: AlignmentType.LEFT,
-                  spacing: { after: 20 },
-                  children: [new TextRun({ text: "D.T.E. Govt of Maharashtra and Affiliated to Savitribai Phule Pune University, Pune.", bold: true, size: 15, font: "Calibri" })],
-                }),
-              ],
-            }),
-          ],
-        }),
-      ],
-    });
-
-    return [
-      headerLayoutTable,
-      new Paragraph({ spacing: { after: 200 }, children: [] })
-    ];
-  } catch {
-    return [];
-  }
+function heading(text: string): Paragraph {
+  return p(text, {
+    bold: true,
+    size: 22,
+    align: AlignmentType.LEFT,
+    before: 200,
+    after: 80,
+    keepNext: true,
+  });
 }
 
+function title(text: string): Paragraph {
+  return p(text, {
+    bold: true,
+    size: 26,
+    align: AlignmentType.CENTER,
+    before: 100,
+    after: 200,
+    keepNext: true,
+  });
+}
 
-export async function buildDocx(
-  payload: ReportPayload,
-  images: ProcessedImage[]
-): Promise<Buffer> {
-  const { meta, ai, signatories, photographs } = payload;
-  const headerBlock = await buildHeaderBlock();
-  const isApp = meta.docType === "application";
-  const isClosing = meta.docType === "closing_meeting";
-  const isProposal = meta.docType === "project_proposal";
-
-  const docChildren: (Paragraph | Table)[] = [];
-
-  if (isClosing) {
-    // Closing Meeting Report Layout
-    docChildren.push(
-      ...headerBlock,
-      new Paragraph({
-        alignment: AlignmentType.CENTER,
-        spacing: { before: 100, after: 40 },
-        children: [new TextRun({ text: "Sagar Dhole Patil Sir’s", bold: true, font: "Calibri", size: 22 })],
-      }),
-      new Paragraph({
-        alignment: AlignmentType.CENTER,
-        spacing: { after: 180 },
-        children: [new TextRun({ text: "Student Development Program (SDP)", bold: true, font: "Calibri", size: 26, color: "1E3A8A" })],
-      }),
-      new Paragraph({
-        alignment: AlignmentType.CENTER,
-        spacing: { after: 240 },
-        children: [new TextRun({ text: "Closing Meeting Report", bold: true, font: "Calibri", size: 32, underline: { type: UnderlineType.SINGLE } })],
-      })
-    );
-
-    // Metadata Table
-    const metaTable = new Table({
-      width: { size: 100, type: WidthType.PERCENTAGE },
-      borders: ALL_BORDERS,
-      rows: [
-        new TableRow({
-          children: [
-            new TableCell({ width: { size: 25, type: WidthType.PERCENTAGE }, borders: ALL_BORDERS, margins: { top: 100, bottom: 100, left: 100, right: 100 }, children: [new Paragraph({ children: [new TextRun({ text: "Event Title:", bold: true, font: "Calibri", size: 22 })] })] }),
-            new TableCell({ width: { size: 75, type: WidthType.PERCENTAGE }, borders: ALL_BORDERS, margins: { top: 100, bottom: 100, left: 100, right: 100 }, children: [new Paragraph({ children: [new TextRun({ text: meta.title, font: "Calibri", size: 22 })] })] }),
-          ],
-        }),
-        new TableRow({
-          children: [
-            new TableCell({ width: { size: 25, type: WidthType.PERCENTAGE }, borders: ALL_BORDERS, margins: { top: 100, bottom: 100, left: 100, right: 100 }, children: [new Paragraph({ children: [new TextRun({ text: "Organized By:", bold: true, font: "Calibri", size: 22 })] })] }),
-            new TableCell({ width: { size: 75, type: WidthType.PERCENTAGE }, borders: ALL_BORDERS, margins: { top: 100, bottom: 100, left: 100, right: 100 }, children: [new Paragraph({ children: [new TextRun({ text: `${meta.organizedBy || "AI & ML Club"}  |  Date: ${formatDateShort(meta.date)}  |  Venue: ${meta.venue || "Campus"}`, font: "Calibri", size: 22 })] })] }),
-          ],
-        }),
-        new TableRow({
-          children: [
-            new TableCell({ width: { size: 25, type: WidthType.PERCENTAGE }, borders: ALL_BORDERS, margins: { top: 100, bottom: 100, left: 100, right: 100 }, children: [new Paragraph({ children: [new TextRun({ text: "Faculty Coordinator:", bold: true, font: "Calibri", size: 22 })] })] }),
-            new TableCell({ width: { size: 75, type: WidthType.PERCENTAGE }, borders: ALL_BORDERS, margins: { top: 100, bottom: 100, left: 100, right: 100 }, children: [new Paragraph({ children: [new TextRun({ text: meta.facultyCoordinator || "Department Faculty", font: "Calibri", size: 22 })] })] }),
-          ],
-        }),
-        new TableRow({
-          children: [
-            new TableCell({ width: { size: 25, type: WidthType.PERCENTAGE }, borders: ALL_BORDERS, margins: { top: 100, bottom: 100, left: 100, right: 100 }, children: [new Paragraph({ children: [new TextRun({ text: "Event Summary:", bold: true, font: "Calibri", size: 22 })] })] }),
-            new TableCell({ width: { size: 75, type: WidthType.PERCENTAGE }, borders: ALL_BORDERS, margins: { top: 100, bottom: 100, left: 100, right: 100 }, children: [new Paragraph({ children: [new TextRun({ text: `Start: ${meta.startTime || "10:00 AM"} | End: ${meta.endTime || "04:00 PM"} | Duration: ${meta.duration || "6 Hours"} | Participants: ${meta.participants || "N/A"}`, font: "Calibri", size: 22 })] })] }),
-          ],
-        }),
-      ],
-    });
-    docChildren.push(metaTable, new Paragraph({ spacing: { after: 200 }, children: [] }));
-  } else if (isProposal) {
-    // Project Proposal Form Layout
-    docChildren.push(
-      ...headerBlock,
-      new Paragraph({
-        alignment: AlignmentType.CENTER,
-        spacing: { before: 120, after: 240 },
-        children: [new TextRun({ text: "PROJECT PROPOSAL FORM", bold: true, font: "Calibri", size: 32, underline: { type: UnderlineType.SINGLE } })],
-      }),
-      new Paragraph({
-        alignment: AlignmentType.LEFT,
-        spacing: { after: 60 },
-        children: [new TextRun({ text: "To,", bold: true, font: "Calibri", size: 22 })],
-      }),
-      new Paragraph({
-        alignment: AlignmentType.LEFT,
-        spacing: { after: 180 },
-        children: [new TextRun({ text: "The Club Advisor,\nAI & ML Club,\nDhole Patil College of Engineering, Pune", font: "Calibri", size: 22 })],
-      }),
-      new Paragraph({
-        alignment: AlignmentType.LEFT,
-        spacing: { after: 180 },
-        children: [
-          new TextRun({ text: "Subject: ", bold: true, font: "Calibri", size: 22 }),
-          new TextRun({ text: `Proposal for AI & ML Club Project Approval: ${meta.title}`, bold: true, font: "Calibri", size: 22, underline: { type: UnderlineType.SINGLE } }),
-        ],
-      }),
-      new Paragraph({
-        alignment: AlignmentType.LEFT,
-        spacing: { after: 120 },
-        children: [new TextRun({ text: "Respected Madam,", font: "Calibri", size: 22 })],
-      }),
-      new Paragraph({
-        alignment: AlignmentType.JUSTIFIED,
-        spacing: { after: 240 },
-        children: [
-          new TextRun({
-            text: `I am writing to formally apply for a project slot in the upcoming AI & ML Club project sprint. I propose to develop an advanced `,
-            font: "Calibri",
-            size: 22,
-          }),
-          new TextRun({ text: `${meta.projectTrack || "Software / Hardware"} `, bold: true, font: "Calibri", size: 22 }),
-          new TextRun({ text: `platform, titled `, font: "Calibri", size: 22 }),
-          new TextRun({ text: `"${meta.title}"`, bold: true, font: "Calibri", size: 22 }),
-          new TextRun({ text: `. This application details the concept, required resources, infrastructure access, and technical support requested for successful completion within our strict 30-day timeline.`, font: "Calibri", size: 22 }),
-        ],
-      })
-    );
-
-    const proposalRows = [
-      new TableRow({ children: [new TableCell({ width: { size: 30, type: WidthType.PERCENTAGE }, borders: ALL_BORDERS, margins: { top: 80, bottom: 80, left: 80, right: 80 }, children: [new Paragraph({ children: [new TextRun({ text: "Project Track:", bold: true, font: "Calibri", size: 22 })] })] }), new TableCell({ width: { size: 70, type: WidthType.PERCENTAGE }, borders: ALL_BORDERS, margins: { top: 80, bottom: 80, left: 80, right: 80 }, children: [new Paragraph({ children: [new TextRun({ text: meta.projectTrack || "Software / Hardware", font: "Calibri", size: 22 })] })] })] }),
-      new TableRow({ children: [new TableCell({ width: { size: 30, type: WidthType.PERCENTAGE }, borders: ALL_BORDERS, margins: { top: 80, bottom: 80, left: 80, right: 80 }, children: [new Paragraph({ children: [new TextRun({ text: "Team Structure:", bold: true, font: "Calibri", size: 22 })] })] }), new TableCell({ width: { size: 70, type: WidthType.PERCENTAGE }, borders: ALL_BORDERS, margins: { top: 80, bottom: 80, left: 80, right: 80 }, children: [new Paragraph({ children: [new TextRun({ text: meta.teamStructure || "AI & ML Club Member", font: "Calibri", size: 22 })] })] })] }),
-      new TableRow({ children: [new TableCell({ width: { size: 30, type: WidthType.PERCENTAGE }, borders: ALL_BORDERS, margins: { top: 80, bottom: 80, left: 80, right: 80 }, children: [new Paragraph({ children: [new TextRun({ text: "Tech Stack:", bold: true, font: "Calibri", size: 22 })] })] }), new TableCell({ width: { size: 70, type: WidthType.PERCENTAGE }, borders: ALL_BORDERS, margins: { top: 80, bottom: 80, left: 80, right: 80 }, children: [new Paragraph({ children: [new TextRun({ text: meta.techStack || "Python, PyTorch, React, Next.js", font: "Calibri", size: 22 })] })] })] }),
-      new TableRow({ children: [new TableCell({ width: { size: 30, type: WidthType.PERCENTAGE }, borders: ALL_BORDERS, margins: { top: 80, bottom: 80, left: 80, right: 80 }, children: [new Paragraph({ children: [new TextRun({ text: "Financial Request:", bold: true, font: "Calibri", size: 22 })] })] }), new TableCell({ width: { size: 70, type: WidthType.PERCENTAGE }, borders: ALL_BORDERS, margins: { top: 80, bottom: 80, left: 80, right: 80 }, children: [new Paragraph({ children: [new TextRun({ text: meta.totalFinancialRequest || "₹ 0 (Self-funded / Software)", font: "Calibri", size: 22 })] })] })] }),
-    ];
-
-    if (meta.hardwareSourcing) {
-      proposalRows.push(new TableRow({ children: [new TableCell({ width: { size: 30, type: WidthType.PERCENTAGE }, borders: ALL_BORDERS, margins: { top: 80, bottom: 80, left: 80, right: 80 }, children: [new Paragraph({ children: [new TextRun({ text: "Hardware Sourcing:", bold: true, font: "Calibri", size: 22 })] })] }), new TableCell({ width: { size: 70, type: WidthType.PERCENTAGE }, borders: ALL_BORDERS, margins: { top: 80, bottom: 80, left: 80, right: 80 }, children: [new Paragraph({ children: [new TextRun({ text: meta.hardwareSourcing, font: "Calibri", size: 22 })] })] })] }));
-    }
-    if (meta.labAccess) {
-      proposalRows.push(new TableRow({ children: [new TableCell({ width: { size: 30, type: WidthType.PERCENTAGE }, borders: ALL_BORDERS, margins: { top: 80, bottom: 80, left: 80, right: 80 }, children: [new Paragraph({ children: [new TextRun({ text: "Lab & Workshop Access:", bold: true, font: "Calibri", size: 22 })] })] }), new TableCell({ width: { size: 70, type: WidthType.PERCENTAGE }, borders: ALL_BORDERS, margins: { top: 80, bottom: 80, left: 80, right: 80 }, children: [new Paragraph({ children: [new TextRun({ text: meta.labAccess, font: "Calibri", size: 22 })] })] })] }));
-    }
-    if (meta.architectureLink) {
-      proposalRows.push(new TableRow({ children: [new TableCell({ width: { size: 30, type: WidthType.PERCENTAGE }, borders: ALL_BORDERS, margins: { top: 80, bottom: 80, left: 80, right: 80 }, children: [new Paragraph({ children: [new TextRun({ text: "Architecture Diagram:", bold: true, font: "Calibri", size: 22 })] })] }), new TableCell({ width: { size: 70, type: WidthType.PERCENTAGE }, borders: ALL_BORDERS, margins: { top: 80, bottom: 80, left: 80, right: 80 }, children: [new Paragraph({ children: [new TextRun({ text: meta.architectureLink, font: "Calibri", size: 22, color: "2563EB" })] })] })] }));
-    }
-    if (meta.sensorDiagramLink) {
-      proposalRows.push(new TableRow({ children: [new TableCell({ width: { size: 30, type: WidthType.PERCENTAGE }, borders: ALL_BORDERS, margins: { top: 80, bottom: 80, left: 80, right: 80 }, children: [new Paragraph({ children: [new TextRun({ text: "Sensor Pinout Diagram:", bold: true, font: "Calibri", size: 22 })] })] }), new TableCell({ width: { size: 70, type: WidthType.PERCENTAGE }, borders: ALL_BORDERS, margins: { top: 80, bottom: 80, left: 80, right: 80 }, children: [new Paragraph({ children: [new TextRun({ text: meta.sensorDiagramLink, font: "Calibri", size: 22, color: "2563EB" })] })] })] }));
-    }
-    if (meta.videoLinks) {
-      proposalRows.push(new TableRow({ children: [new TableCell({ width: { size: 30, type: WidthType.PERCENTAGE }, borders: ALL_BORDERS, margins: { top: 80, bottom: 80, left: 80, right: 80 }, children: [new Paragraph({ children: [new TextRun({ text: "Video Demo Link:", bold: true, font: "Calibri", size: 22 })] })] }), new TableCell({ width: { size: 70, type: WidthType.PERCENTAGE }, borders: ALL_BORDERS, margins: { top: 80, bottom: 80, left: 80, right: 80 }, children: [new Paragraph({ children: [new TextRun({ text: meta.videoLinks, font: "Calibri", size: 22, color: "2563EB" })] })] })] }));
-    }
-    if (meta.paperLinks) {
-      proposalRows.push(new TableRow({ children: [new TableCell({ width: { size: 30, type: WidthType.PERCENTAGE }, borders: ALL_BORDERS, margins: { top: 80, bottom: 80, left: 80, right: 80 }, children: [new Paragraph({ children: [new TextRun({ text: "Academic Paper Link:", bold: true, font: "Calibri", size: 22 })] })] }), new TableCell({ width: { size: 70, type: WidthType.PERCENTAGE }, borders: ALL_BORDERS, margins: { top: 80, bottom: 80, left: 80, right: 80 }, children: [new Paragraph({ children: [new TextRun({ text: meta.paperLinks, font: "Calibri", size: 22, color: "2563EB" })] })] })] }));
-    }
-    proposalRows.push(new TableRow({ children: [new TableCell({ width: { size: 30, type: WidthType.PERCENTAGE }, borders: ALL_BORDERS, margins: { top: 80, bottom: 80, left: 80, right: 80 }, children: [new Paragraph({ children: [new TextRun({ text: "30-Day Sprint Agreement:", bold: true, font: "Calibri", size: 22 })] })] }), new TableCell({ width: { size: 70, type: WidthType.PERCENTAGE }, borders: ALL_BORDERS, margins: { top: 80, bottom: 80, left: 80, right: 80 }, children: [new Paragraph({ children: [new TextRun({ text: meta.sprintAgreement || "Yes - Fully Committed", font: "Calibri", size: 22 })] })] })] }));
-
-    const proposalMetaTable = new Table({
-      width: { size: 100, type: WidthType.PERCENTAGE },
-      borders: ALL_BORDERS,
-      rows: proposalRows,
-    });
-    docChildren.push(proposalMetaTable, new Paragraph({ spacing: { after: 200 }, children: [] }));
-  } else if (isApp) {
-    // Application Letter Layout
-    docChildren.push(
-      ...headerBlock,
-      new Paragraph({
-        alignment: AlignmentType.CENTER,
-        spacing: { before: 180, after: 240 },
-        children: [
-          new TextRun({
-            text: "APPLICATION",
-            bold: true,
-            font: "Calibri",
-            size: 32, // 16pt
-          }),
-        ],
-      }),
-      new Table({
-        width: { size: 100, type: WidthType.PERCENTAGE },
-        borders: {
-          top: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
-          bottom: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
-          left: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
-          right: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
-          insideHorizontal: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
-          insideVertical: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
-        },
-        rows: [
-          new TableRow({
-            children: [
-              new TableCell({
-                width: { size: 65, type: WidthType.PERCENTAGE },
-                children: [
-                  new Paragraph({
-                    alignment: AlignmentType.LEFT,
-                    spacing: { after: 40 },
-                    children: [new TextRun({ text: "To,", bold: true, font: "Calibri", size: 23 })],
-                  }),
-                  new Paragraph({
-                    alignment: AlignmentType.LEFT,
-                    spacing: { after: 120 },
-                    children: [
-                      new TextRun({
-                        text: (meta.recipient || "The Respected Principal,\nDhole Patil College of Engineering, Pune.").replace(/^(To,?\s*)+/i, ""),
-                        font: "Calibri",
-                        size: 23,
-                      }),
-                    ],
-                  }),
-                ],
-              }),
-              new TableCell({
-                width: { size: 35, type: WidthType.PERCENTAGE },
-                children: [
-                  new Paragraph({
-                    alignment: AlignmentType.RIGHT,
-                    children: [
-                      new TextRun({
-                        text: `Date: ${meta.date ? formatDateShort(meta.date) : "____________"}`,
-                        bold: true,
-                        font: "Calibri",
-                        size: 23,
-                      }),
-                    ],
-                  }),
-                ],
-              }),
-            ],
-          }),
-        ],
-      }),
-      new Paragraph({
-        alignment: AlignmentType.LEFT,
-        spacing: { before: 180, after: 240 },
-        children: [
-          new TextRun({ text: "Subject: ", bold: true, font: "Calibri", size: 23 }),
-          new TextRun({ text: meta.title || "Request for Application", bold: true, font: "Calibri", size: 23 }),
-        ],
-      }),
-      new Paragraph({
-        alignment: AlignmentType.LEFT,
-        spacing: { after: 180 },
-        children: [new TextRun({ text: "Respected Sir/Madam,", bold: true, font: "Calibri", size: 23 })],
-      })
-    );
-  } else {
-    // Standard Report Layout
-    const headerTable = new Table({
-      width: { size: 100, type: WidthType.PERCENTAGE },
-      borders: {
-        top: BORDER,
-        bottom: BORDER,
-        left: BORDER,
-        right: BORDER,
-        insideHorizontal: BORDER,
-        insideVertical: BORDER,
-      },
-      rows: [
-        new TableRow({
-          children: [
-            headerCell("ACA/R / 56", { width: 25, alignLeft: true }),
-            headerCell("Dhole Patil College of Engineering", { rowSpan: 2, width: 50 }),
-            headerCell(`AcademicYear:${meta.academicYear}`, { width: 25, alignLeft: true }),
-          ],
-        }),
-        new TableRow({
-          children: [
-            headerCell("Rev: 00", { alignLeft: true }),
-            headerCell(`Semester: ${meta.semester}`, { alignLeft: true }),
-          ],
-        }),
-        new TableRow({
-          children: [
-            headerCell("Date: 15.12.2016", { alignLeft: true }),
-            headerCell("Report"),
-            headerCell(`Date- ${formatDateShort(meta.date)}`, { alignLeft: true }),
-          ],
-        }),
-      ],
-    });
-
-    const titleParagraph = new Paragraph({
-      alignment: AlignmentType.CENTER,
-      keepNext: true,
-      spacing: { before: 360, after: 240 },
-      children: [
-        new TextRun({
-          text: meta.title,
-          bold: true,
-          size: 28, // 14pt
-          font: "Calibri",
-          underline: { type: UnderlineType.SINGLE },
-        }),
-      ],
-    });
-
-    docChildren.push(...headerBlock, headerTable, titleParagraph);
+function bullet(label: string | null, text: string, level = 0): Paragraph {
+  const children: TextRun[] = [];
+  if (label) {
+    children.push(new TextRun({ text: label, bold: true, font: FONT, size: 21 }));
   }
+  children.push(new TextRun({ text, font: FONT, size: 21 }));
+  return new Paragraph({
+    bullet: { level },
+    alignment: AlignmentType.JUSTIFIED,
+    spacing: { after: 60, line: 276 },
+    children,
+  });
+}
 
-  ai.sections.forEach((sec) => {
-    if (sec.heading && meta.docType !== "application") {
-      docChildren.push(
-          new Paragraph({
-            keepNext: true,
-            spacing: { before: 360, after: 200 },
-            children: [
-              new TextRun({
-                text: sec.heading,
-                bold: true,
-                size: 28, // 14pt
-                font: "Calibri",
-              }),
-            ],
-          })
-      );
-    }
-    
-    if (sec.type === "text" && sec.text) {
-      docChildren.push(
-        new Paragraph({
-          alignment: AlignmentType.JUSTIFIED,
-          spacing: { after: 200 },
-          children: [new TextRun({ text: sec.text, font: "Calibri", size: 24 })], // 12pt
-        })
-      );
-    } else if (sec.type === "bullets" && sec.bullets) {
-      sec.bullets.forEach((b) => {
-        docChildren.push(
-          new Paragraph({
-            bullet: { level: 0 },
-            alignment: AlignmentType.JUSTIFIED,
-            spacing: { after: 120 },
-            children: [new TextRun({ text: b, font: "Calibri", size: 24 })], // 12pt
-          })
-        );
-      });
-    } else if (sec.type === "table" && sec.table) {
-      const docxTable = new Table({
-        width: { size: 100, type: WidthType.PERCENTAGE },
-        borders: ALL_BORDERS,
-        rows: sec.table.map(r => new TableRow({
-          children: r.map(c => new TableCell({
+function cell(
+  text: string,
+  opts: {
+    width?: number;
+    bold?: boolean;
+    align?: (typeof AlignmentType)[keyof typeof AlignmentType];
+    shade?: boolean;
+    colSpan?: number;
+    rowSpan?: number;
+    minHeight?: number;
+  } = {}
+): TableCell {
+  return new TableCell({
+    width: opts.width ? { size: opts.width, type: WidthType.PERCENTAGE } : undefined,
+    columnSpan: opts.colSpan,
+    rowSpan: opts.rowSpan,
+    verticalAlign: VerticalAlign.CENTER,
+    borders: ALL_BORDERS,
+    margins: { top: 80, bottom: 80, left: 100, right: 100 },
+    shading: opts.shade ? { type: ShadingType.CLEAR, fill: "F3F4F6" } : undefined,
+    children: [
+      new Paragraph({
+        alignment: opts.align ?? AlignmentType.LEFT,
+        spacing: {
+          before: opts.minHeight ? opts.minHeight / 2 : 0,
+          after: opts.minHeight ? opts.minHeight / 2 : 0,
+        },
+        children: [
+          new TextRun({
+            text,
+            bold: opts.bold,
+            font: FONT,
+            size: 20,
+          }),
+        ],
+      }),
+    ],
+  });
+}
+
+async function buildMasthead(payload: DocumentPayload): Promise<Table> {
+  const info = TEMPLATE_REGISTRY[payload.docType];
+  const aySem = [payload.header.academicYear, payload.header.semester]
+    .filter(Boolean)
+    .join(", ");
+  const dateDisplay = formatDateShort(payload.header.date);
+
+  let dpesBuf: Buffer | null = null;
+  let naacBuf: Buffer | null = null;
+  try {
+    dpesBuf = await readFile(join(process.cwd(), "public", "template-assets", "dpes-logo.png"));
+  } catch { /* ignore */ }
+  try {
+    naacBuf = await readFile(join(process.cwd(), "public", "template-assets", "naac-badge.jpg"));
+  } catch { /* ignore */ }
+
+  return new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    borders: ALL_BORDERS,
+    rows: [
+      new TableRow({
+        children: [
+          new TableCell({
+            width: { size: 23, type: WidthType.PERCENTAGE },
+            rowSpan: 4,
+            verticalAlign: VerticalAlign.CENTER,
             borders: ALL_BORDERS,
             margins: { top: 60, bottom: 60, left: 60, right: 60 },
-            children: [new Paragraph({ children: [new TextRun({ text: c, font: "Calibri", size: 24 })] })]
-          }))
-        }))
-      });
-      docChildren.push(docxTable);
-      docChildren.push(new Paragraph({ spacing: { after: 120 }, children: [] }));
-    } else if (sec.type === "image" && sec.imageIndex !== undefined) {
-      const photo = photographs[sec.imageIndex];
-      const img = images[sec.imageIndex];
-      if (img) {
-        const { width, height } = scaleToMaxWidth(img.width, img.height, 420);
-        docChildren.push(
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            spacing: { before: 120, after: 60 },
             children: [
-              new ImageRun({
-                data: img.buffer,
-                transformation: { width, height },
-                type: img.mime === "image/png" ? "png" : "jpg",
-              } as ConstructorParameters<typeof ImageRun>[0]),
+              new Paragraph({
+                alignment: AlignmentType.CENTER,
+                children: dpesBuf
+                  ? [
+                      new ImageRun({
+                        data: dpesBuf,
+                        transformation: { width: 96, height: 78 },
+                        type: "png",
+                      }),
+                    ]
+                  : [new TextRun({ text: "DPES", bold: true, font: FONT })],
+              }),
             ],
-          })
-        );
-        docChildren.push(
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            spacing: { before: 60, after: 200 },
-            children: [
-              new TextRun({ text: photo?.caption || "", font: "Calibri", size: 24, underline: { type: UnderlineType.SINGLE } }),
-            ],
-          })
-        );
-      }
-    }
-  });
-
-  if (isClosing) {
-    // Attendance Table
-    docChildren.push(
-      new Paragraph({
-        alignment: AlignmentType.CENTER,
-        spacing: { before: 360, after: 180 },
-        children: [new TextRun({ text: "Closing Meeting Attendance", bold: true, font: "Calibri", size: 28, underline: { type: UnderlineType.SINGLE } })],
-      })
-    );
-    const attendanceTable = new Table({
-      width: { size: 100, type: WidthType.PERCENTAGE },
-      borders: ALL_BORDERS,
-      rows: [
-        new TableRow({
-          children: [
-            headerCell("Sr. No", { width: 10 }),
-            headerCell("Name of Faculty / Member", { width: 45 }),
-            headerCell("Designation", { width: 25 }),
-            headerCell("Signature", { width: 20 }),
-          ],
-        }),
-        new TableRow({ children: [headerCell("1", { width: 10 }), headerCell(signatories.advisor, { width: 45, alignLeft: true }), headerCell("Club Advisor", { width: 25, alignLeft: true }), headerCell("", { width: 20 })] }),
-        new TableRow({ children: [headerCell("2", { width: 10 }), headerCell(signatories.sdpHead, { width: 45, alignLeft: true }), headerCell("Head - SDP", { width: 25, alignLeft: true }), headerCell("", { width: 20 })] }),
-        new TableRow({ children: [headerCell("3", { width: 10 }), headerCell(meta.facultyCoordinator || "Faculty Coordinator", { width: 45, alignLeft: true }), headerCell("Faculty Coordinator", { width: 25, alignLeft: true }), headerCell("", { width: 20 })] }),
-      ],
-    });
-    docChildren.push(attendanceTable);
-
-    const closingSigTable = new Table({
-      width: { size: 100, type: WidthType.PERCENTAGE },
-      borders: { top: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" }, bottom: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" }, left: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" }, right: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" } },
-      rows: [
-        new TableRow({
-          children: [
-            new TableCell({
-              width: { size: 50, type: WidthType.PERCENTAGE },
-              children: [
-                new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "Event Coordinator", bold: true, font: "Calibri", size: 24 })] }),
-                new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: meta.eventCoordinator || signatories.eventCoordinator || "Event Coordinator", font: "Calibri", size: 24 })] }),
-              ],
-            }),
-            new TableCell({
-              width: { size: 50, type: WidthType.PERCENTAGE },
-              children: [
-                new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "Head - SDP", bold: true, font: "Calibri", size: 24 })] }),
-                new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: signatories.sdpHead, font: "Calibri", size: 24 })] }),
-              ],
-            }),
-          ],
-        }),
-      ],
-    });
-    for (let i = 0; i < 4; i++) docChildren.push(new Paragraph({ text: "" }));
-    docChildren.push(closingSigTable);
-  } else if (isProposal) {
-    docChildren.push(
-      new Paragraph({
-        alignment: AlignmentType.RIGHT,
-        spacing: { before: 240, after: 60 },
-        children: [new TextRun({ text: "Yours faithfully,", font: "Calibri", size: 22 })],
-      }),
-      new Paragraph({
-        alignment: AlignmentType.RIGHT,
-        spacing: { after: 40 },
-        children: [new TextRun({ text: meta.senderName || "Applicant", bold: true, font: "Calibri", size: 22 })],
-      }),
-      new Paragraph({
-        alignment: AlignmentType.RIGHT,
-        spacing: { after: 40 },
-        children: [new TextRun({ text: "Member, AI & ML Club", font: "Calibri", size: 22 })],
-      }),
-      new Paragraph({
-        alignment: AlignmentType.RIGHT,
-        spacing: { after: 240 },
-        children: [new TextRun({ text: `Date: ${formatDateShort(meta.date)}`, font: "Calibri", size: 22 })],
-      })
-    );
-
-    const proposalSigTable = new Table({
-      width: { size: 100, type: WidthType.PERCENTAGE },
-      borders: { top: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" }, bottom: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" }, left: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" }, right: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" } },
-      rows: [
-        new TableRow({
-          children: [
-            { role: "Technical Lead", name: signatories.technicalLead || "Mr. Arsh Pathan / Miss. Vedika Pathode" },
-            { role: "Club Advisor", name: signatories.advisor },
-            { role: "SDP Head", name: signatories.sdpHead },
-          ].map((sig) => new TableCell({
-            width: { size: 33, type: WidthType.PERCENTAGE },
-            children: [
-              new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: sig.role, bold: true, font: "Calibri", size: 24 })] }),
-              new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: sig.name, font: "Calibri", size: 24 })] }),
-            ],
-          })),
-        }),
-      ],
-    });
-    for (let i = 0; i < 4; i++) docChildren.push(new Paragraph({ text: "" }));
-    docChildren.push(proposalSigTable);
-  } else if (isApp) {
-    docChildren.push(
-      new Paragraph({
-        alignment: AlignmentType.LEFT,
-        spacing: { before: 240, after: 120 },
-        children: [new TextRun({ text: "Thanking You.", font: "Calibri", size: 23 })],
-      }),
-      new Paragraph({
-        alignment: AlignmentType.LEFT,
-        spacing: { after: 40 },
-        children: [new TextRun({ text: "Yours sincerely,", font: "Calibri", size: 23 })],
-      }),
-      new Paragraph({
-        alignment: AlignmentType.LEFT,
-        spacing: { after: 20 },
-        children: [new TextRun({ text: meta.senderName || "Applicant", bold: true, font: "Calibri", size: 23 })],
-      }),
-      new Paragraph({
-        alignment: AlignmentType.LEFT,
-        spacing: { after: 360 },
-        children: [new TextRun({ text: meta.senderDesignation || "Student, Department of AI & ML", font: "Calibri", size: 23 })],
-      })
-    );
-
-    const activeSigs = meta.signatoryList && meta.signatoryList.length > 0
-      ? meta.signatoryList
-      : [
-          { title: "Club Advisor", name: signatories.advisor || "Prof. Yugashree Pawar" },
-          { title: "SDP Head", name: signatories.sdpHead || "Head - SDP" },
-          { title: "Principal Sir", name: signatories.principal || "Prof. Abhijit Dandavate" },
-        ];
-
-    const cellWidth = Math.floor(100 / activeSigs.length);
-
-    const footerCells = activeSigs.map((sig, idx) => {
-      const align = idx === 0 ? AlignmentType.LEFT : idx === activeSigs.length - 1 ? AlignmentType.RIGHT : AlignmentType.CENTER;
-      return new TableCell({
-        width: { size: cellWidth, type: WidthType.PERCENTAGE },
-        children: [
-          new Paragraph({
-            alignment: align,
-            children: [new TextRun({ text: sig.title, bold: true, font: "Calibri", size: 23 })],
           }),
-          new Paragraph({
-            alignment: align,
-            children: [new TextRun({ text: sig.name || "", font: "Calibri", size: 23 })],
+          new TableCell({
+            width: { size: 53, type: WidthType.PERCENTAGE },
+            columnSpan: 2,
+            verticalAlign: VerticalAlign.CENTER,
+            borders: ALL_BORDERS,
+            margins: { top: 60, bottom: 60, left: 80, right: 80 },
+            children: [
+              new Paragraph({
+                alignment: AlignmentType.CENTER,
+                children: [
+                  new TextRun({
+                    text: COLLEGE_SOCIETY,
+                    bold: true,
+                    color: "CC4125",
+                    font: FONT,
+                    size: 19,
+                  }),
+                ],
+              }),
+            ],
+          }),
+          new TableCell({
+            width: { size: 24, type: WidthType.PERCENTAGE },
+            rowSpan: 4,
+            verticalAlign: VerticalAlign.CENTER,
+            borders: ALL_BORDERS,
+            margins: { top: 60, bottom: 60, left: 60, right: 60 },
+            children: [
+              new Paragraph({
+                alignment: AlignmentType.CENTER,
+                children: naacBuf
+                  ? [
+                      new ImageRun({
+                        data: naacBuf,
+                        transformation: { width: 96, height: 68 },
+                        type: "jpg",
+                      }),
+                    ]
+                  : [new TextRun({ text: "NAAC A+", bold: true, font: FONT })],
+              }),
+            ],
           }),
         ],
-      });
-    });
+      }),
+      new TableRow({
+        children: [
+          new TableCell({
+            columnSpan: 2,
+            verticalAlign: VerticalAlign.CENTER,
+            borders: ALL_BORDERS,
+            margins: { top: 60, bottom: 60, left: 80, right: 80 },
+            children: [
+              new Paragraph({
+                alignment: AlignmentType.CENTER,
+                children: [
+                  new TextRun({
+                    text: COLLEGE_NAME,
+                    bold: true,
+                    font: FONT,
+                    size: 18,
+                  }),
+                ],
+              }),
+            ],
+          }),
+        ],
+      }),
+      new TableRow({
+        children: [
+          cell(CLUB_NAME, { width: 27, align: AlignmentType.CENTER }),
+          cell(aySem, { width: 26, align: AlignmentType.CENTER }),
+        ],
+      }),
+      new TableRow({
+        children: [
+          cell(info.mastheadLabel, { width: 27, align: AlignmentType.CENTER }),
+          cell(`Date: ${dateDisplay}`, { width: 26, align: AlignmentType.CENTER }),
+        ],
+      }),
+    ],
+  });
+}
 
-    const appFooterTable = new Table({
+function buildSignatures(items: Array<{ role: string; name: string }>): (Paragraph | Table)[] {
+  const pct = Math.floor(100 / items.length);
+  return [
+    new Paragraph({ spacing: { after: 500 }, children: [] }),
+    new Table({
       width: { size: 100, type: WidthType.PERCENTAGE },
-      borders: {
-        top: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
-        bottom: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
-        left: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
-        right: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
-        insideHorizontal: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
-        insideVertical: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
-      },
+      borders: NO_BORDERS,
       rows: [
         new TableRow({
           cantSplit: true,
-          children: footerCells,
-        }),
-      ],
-    });
-    for (let i = 0; i < 4; i++) docChildren.push(new Paragraph({ text: "" }));
-    docChildren.push(appFooterTable);
-  } else {
-    const signatureTable = new Table({
-      width: { size: 100, type: WidthType.PERCENTAGE },
-      borders: {
-        top: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
-        bottom: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
-        left: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
-        right: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
-        insideHorizontal: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
-        insideVertical: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
-      },
-      rows: [
-        new TableRow({
-          cantSplit: true,
-          children: [
-            { role: "Club Advisor", name: signatories.advisor },
-            { role: "SDP Head", name: signatories.sdpHead },
-            { role: "Principal", name: signatories.principal }
-          ].map(
-            (sig) =>
+          children: items.map(
+            (s) =>
               new TableCell({
-                width: { size: 33, type: WidthType.PERCENTAGE },
+                width: { size: pct, type: WidthType.PERCENTAGE },
+                borders: NO_BORDERS,
                 children: [
                   new Paragraph({
                     alignment: AlignmentType.CENTER,
-                    children: [new TextRun({ text: sig.role, bold: true, font: "Calibri", size: 24 })],
+                    children: [new TextRun({ text: s.role, bold: true, font: FONT, size: 20 })],
                   }),
                   new Paragraph({
                     alignment: AlignmentType.CENTER,
-                    children: [new TextRun({ text: sig.name, font: "Calibri", size: 24 })],
+                    children: [new TextRun({ text: s.name, font: FONT, size: 20 })],
                   }),
                 ],
               })
           ),
         }),
       ],
-    });
+    }),
+  ];
+}
 
-    for (let i = 0; i < 5; i++) {
-      docChildren.push(new Paragraph({ text: "" }));
-    }
-    docChildren.push(signatureTable);
+function buildApplication(d: ApplicationData): (Paragraph | Table)[] {
+  return [
+    title("APPLICATION"),
+    p("To,", { bold: true, align: AlignmentType.LEFT, after: 40 }),
+    p(`${d.recipientDesignation}${d.recipientDesignation ? "," : ""}`, { align: AlignmentType.LEFT, after: 20 }),
+    p(`${d.institutionName}${d.institutionName ? "," : ""}`, { align: AlignmentType.LEFT, after: 20 }),
+    p(`${d.cityState}${d.cityState && !d.cityState.endsWith(".") ? "." : ""}`, { align: AlignmentType.LEFT, after: 180 }),
+    new Paragraph({
+      alignment: AlignmentType.LEFT,
+      spacing: { after: 180 },
+      children: [
+        new TextRun({ text: "Subject: ", bold: true, font: FONT, size: 21 }),
+        new TextRun({ text: d.subject, font: FONT, size: 21 }),
+      ],
+    }),
+    p(d.salutation, { align: AlignmentType.LEFT, after: 140 }),
+    p(d.openingParagraph, { after: 140 }),
+    p(d.detailsIntro, { after: 80 }),
+    bullet("Target Audience: ", d.targetAudience),
+    bullet("Expected Attendance: ", d.expectedAttendance),
+    bullet("Venue: ", d.venue),
+    bullet("Estimated Budget: ", d.estimatedBudget),
+    p(d.closingParagraph, { before: 140, after: 200 }),
+    p("Thanking you.", { align: AlignmentType.LEFT, after: 220 }),
+    p("Yours sincerely,", { align: AlignmentType.LEFT, after: 320 }),
+    p(d.applicantName || "[Applicant Name / Coordinator Name]", { bold: true, align: AlignmentType.LEFT, after: 20 }),
+    p(d.applicantDesignation, { align: AlignmentType.LEFT, after: 20 }),
+    p(d.applicantDepartment, { align: AlignmentType.LEFT, after: 0 }),
+  ];
+}
+
+function buildBudgetUtilization(
+  d: BudgetUtilizationData,
+  sig: DocumentPayload["signatories"]
+): (Paragraph | Table)[] {
+  const total = d.items.reduce((sum, item) => sum + (Number(item.utilization) || 0), 0);
+
+  return [
+    title("BUDGET UTILIZATION & EXPENSE RECORD"),
+    heading("Executive Summary"),
+    p(d.executiveSummary),
+    heading("Budget Breakdown & Utilization"),
+    new Table({
+      width: { size: 100, type: WidthType.PERCENTAGE },
+      borders: ALL_BORDERS,
+      rows: [
+        new TableRow({
+          children: [
+            cell("Sr.", { width: 8, bold: true, align: AlignmentType.CENTER, shade: true }),
+            cell("Item / Expense Description", { width: 44, bold: true, shade: true }),
+            cell("Utilization (₹)", { width: 20, bold: true, align: AlignmentType.RIGHT, shade: true }),
+            cell("Bill / Receipt Link", { width: 28, bold: true, shade: true }),
+          ],
+        }),
+        ...d.items.map(
+          (item, i) =>
+            new TableRow({
+              children: [
+                cell(String(i + 1), { width: 8, align: AlignmentType.CENTER }),
+                cell(item.description, { width: 44 }),
+                cell(formatINR(item.utilization), { width: 20, align: AlignmentType.RIGHT }),
+                cell(item.receiptLink, { width: 28 }),
+              ],
+            })
+        ),
+        new TableRow({
+          children: [
+            cell("Total Expenditure", { colSpan: 3, bold: true, align: AlignmentType.RIGHT, shade: true }),
+            cell(`₹ ${formatINR(total)}`, { bold: true, align: AlignmentType.RIGHT, shade: true }),
+          ],
+        }),
+      ],
+    }),
+    heading("Bill & Receipt Documentation"),
+    p(
+      "All physical receipts have been submitted to the department office. Digital copies, invoices, and payment references are archived in the drive folder below for audit compliance:"
+    ),
+    bullet("Digital Receipts Folder: ", d.digitalReceiptsFolder),
+    bullet("Verification Status: ", d.verificationStatus),
+    heading("Key Outcomes & Event Summary"),
+    bullet("Participant Reach: ", d.participantReach),
+    bullet("Financial Efficiency: ", d.financialEfficiency),
+    bullet("Project Deliverables: ", d.projectDeliverables),
+    ...buildSignatures([
+      { role: DEFAULT_SIGNATORIES.advisorRole, name: sig.advisorName },
+      { role: DEFAULT_SIGNATORIES.sdpHeadRole, name: sig.sdpHeadName },
+    ]),
+  ];
+}
+
+function kvLine(label: string, value: string): Paragraph {
+  return new Paragraph({
+    spacing: { after: 50, line: 276 },
+    children: [
+      new TextRun({ text: `${label} `, bold: true, font: FONT, size: 21 }),
+      new TextRun({ text: value, font: FONT, size: 21 }),
+    ],
+  });
+}
+
+function buildClosingMeeting(d: ClosingMeetingData): (Paragraph | Table)[] {
+  const rows = [...(d.attendance || [])];
+  while (rows.length < 5) rows.push({ name: "", designation: "" });
+
+  return [
+    title("CLOSING MEETING REPORT"),
+    kvLine("Date of Meeting:", formatDateShort(d.dateOfMeeting)),
+    kvLine("Event Title:", d.eventTitle),
+    kvLine("Organized By:", d.organizedBy),
+    kvLine("Event Date(s):", d.eventDates),
+    kvLine("Venue / Platform:", d.venue),
+    kvLine("Faculty Coordinator(s):", d.facultyCoordinators),
+    kvLine("Student Coordinator(s):", d.studentCoordinators),
+    kvLine("Target Audience / Domain:", d.targetAudience),
+    heading("Brief description of the event"),
+    p(d.briefDescription),
+    heading("Event Summary"),
+    p(`Starting Time of Event: ${d.startTime}`, { align: AlignmentType.LEFT, after: 30 }),
+    p(`End Time of Event: ${d.endTime}`, { align: AlignmentType.LEFT, after: 30 }),
+    p(`Total Duration of Event: ${d.totalDuration}`, { align: AlignmentType.LEFT, after: 30 }),
+    p(`Number of participants: ${d.numberOfParticipants}`, { align: AlignmentType.LEFT, after: 80 }),
+    heading("Challenges Faced During Conduction"),
+    ...d.challengesFaced.map((c) => bullet(null, c)),
+    heading("Suggestions & Recommendations from organizing team members"),
+    ...d.teamSuggestions.map((s) => bullet(null, s)),
+    heading("Suggestions & Recommendations from Management"),
+    ...d.managementSuggestions.map((s) => bullet(null, s)),
+    heading("Closing Meeting Attendance"),
+    new Table({
+      width: { size: 100, type: WidthType.PERCENTAGE },
+      borders: ALL_BORDERS,
+      rows: [
+        new TableRow({
+          children: [
+            cell("Sr. No", { width: 10, bold: true, align: AlignmentType.CENTER, shade: true }),
+            cell("Name of Faculty", { width: 40, bold: true, shade: true }),
+            cell("Designation", { width: 28, bold: true, shade: true }),
+            cell("Sign", { width: 22, bold: true, align: AlignmentType.CENTER, shade: true }),
+          ],
+        }),
+        ...rows.map(
+          (r, i) =>
+            new TableRow({
+              children: [
+                cell(String(i + 1), { width: 10, align: AlignmentType.CENTER, minHeight: 160 }),
+                cell(r.name, { width: 40, minHeight: 160 }),
+                cell(r.designation, { width: 28, minHeight: 160 }),
+                cell("", { width: 22, minHeight: 160 }),
+              ],
+            })
+        ),
+      ],
+    }),
+  ];
+}
+
+function buildFeedbackForm(d: FeedbackFormData): (Paragraph | Table)[] {
+  const rows = [...(d.responses || [])];
+  while (rows.length < 15) {
+    rows.push({ participantName: "", departmentClass: "", rating: "", comments: "" });
+  }
+
+  return [
+    title("FEEDBACK FORM"),
+    heading("Overview"),
+    p(d.overview),
+    heading("Participant Responses"),
+    new Table({
+      width: { size: 100, type: WidthType.PERCENTAGE },
+      borders: ALL_BORDERS,
+      rows: [
+        new TableRow({
+          children: [
+            cell("Sr.", { width: 7, bold: true, align: AlignmentType.CENTER, shade: true }),
+            cell("Participant Name", { width: 26, bold: true, shade: true }),
+            cell("Department / Class", { width: 20, bold: true, shade: true }),
+            cell("Rating (1-5)", { width: 13, bold: true, align: AlignmentType.CENTER, shade: true }),
+            cell("Comments / Suggestions", { width: 34, bold: true, shade: true }),
+          ],
+        }),
+        ...rows.map(
+          (r, i) =>
+            new TableRow({
+              children: [
+                cell(String(i + 1), { width: 7, align: AlignmentType.CENTER, minHeight: 120 }),
+                cell(r.participantName, { width: 26, minHeight: 120 }),
+                cell(r.departmentClass, { width: 20, minHeight: 120 }),
+                cell(r.rating, { width: 13, align: AlignmentType.CENTER, minHeight: 120 }),
+                cell(r.comments, { width: 34, minHeight: 120 }),
+              ],
+            })
+        ),
+      ],
+    }),
+  ];
+}
+
+function buildNotice(
+  d: NoticeData,
+  sig: DocumentPayload["signatories"]
+): (Paragraph | Table)[] {
+  return [
+    title("NOTICE"),
+    kvLine("Date:", formatDateShort(d.date)),
+    kvLine("To:", d.audience),
+    kvLine("Subject:", d.subject),
+    new Paragraph({ spacing: { after: 280 }, children: [] }),
+    ...d.bodyParagraphs.map((para) => p(para, { after: 160 })),
+    new Paragraph({ spacing: { after: 600 }, children: [] }),
+    ...buildSignatures([
+      { role: DEFAULT_SIGNATORIES.advisorRole, name: sig.advisorName },
+      { role: DEFAULT_SIGNATORIES.sdpHeadRole, name: sig.sdpHeadName },
+      { role: DEFAULT_SIGNATORIES.principalRole, name: sig.principalName },
+    ]),
+  ];
+}
+
+function buildProjectProposal(
+  d: ProjectProposalData,
+  sig: DocumentPayload["signatories"]
+): (Paragraph | Table)[] {
+  return [
+    title("Project Proposal"),
+    heading("Overview"),
+    p(d.overview),
+    heading("1. Executive Summary & Project Classification"),
+    bullet("Project Title: ", d.projectTitle),
+    bullet("Track / Domain: ", d.trackDomain),
+    bullet("Technical Lead(s): ", d.technicalLeads),
+    bullet("Core Team Members: ", d.coreTeamMembers),
+    bullet("Proposed Duration: ", d.proposedDuration),
+    bullet("Faculty Mentor / Guide: ", d.facultyMentor),
+    heading("2. Technical Concept & System Architecture"),
+    bullet("Concept Idea: ", d.conceptIdea),
+    bullet("Problem Statement & Novelty: ", d.problemStatementNovelty),
+    bullet("Tech Stack & Implementation Strategy: ", ""),
+    bullet("Hardware / Microcontrollers: ", d.hardwareMicrocontrollers, 1),
+    bullet("Software / Frameworks: ", d.softwareFrameworks, 1),
+    bullet("Compute & Services: ", d.computeServices, 1),
+    heading("3. Resource Requirements & Financial Budget"),
+    p(
+      "The itemized budgetary breakdown and component requirements for physical hardware, electronic modules, and software services are detailed below:"
+    ),
+    new Table({
+      width: { size: 100, type: WidthType.PERCENTAGE },
+      borders: ALL_BORDERS,
+      rows: [
+        new TableRow({
+          children: [
+            cell("Component / Resource Description", { width: 48, bold: true, shade: true }),
+            cell("Quantity", { width: 14, bold: true, align: AlignmentType.CENTER, shade: true }),
+            cell("Est. Unit Cost (₹)", { width: 19, bold: true, align: AlignmentType.RIGHT, shade: true }),
+            cell("Total Cost (₹)", { width: 19, bold: true, align: AlignmentType.RIGHT, shade: true }),
+          ],
+        }),
+        ...d.budgetItems.map(
+          (b) =>
+            new TableRow({
+              children: [
+                cell(b.description, { width: 48 }),
+                cell(b.quantity, { width: 14, align: AlignmentType.CENTER }),
+                cell(b.unitCost, { width: 19, align: AlignmentType.RIGHT }),
+                cell(b.totalCost, { width: 19, align: AlignmentType.RIGHT }),
+              ],
+            })
+        ),
+        new TableRow({
+          children: [
+            cell("Total Project Financial Request", { width: 48, bold: true, shade: true }),
+            cell("Estimated Total Budget:", { colSpan: 2, bold: true, align: AlignmentType.RIGHT, shade: true }),
+            cell(d.totalFinancialRequest, { width: 19, bold: true, align: AlignmentType.RIGHT, shade: true }),
+          ],
+        }),
+      ],
+    }),
+    new Paragraph({ spacing: { after: 80 }, children: [] }),
+    bullet("Hardware / Software Sourcing Strategy: ", d.sourcingStrategy),
+    bullet("Laboratory Access & Service Requests: ", d.labAccessRequests),
+    heading("4. Project Timeline & Delivery Commitments"),
+    bullet("30-Day Sprint Commitment & Vetting Protocol: ", d.sprintCommitment),
+    bullet("Key Milestones: ", ""),
+    ...d.milestones.map((m) => bullet(`${m.phase}: `, m.description, 1)),
+    heading("5. Visual Diagrams & System Schematics"),
+    bullet("System Architecture Diagram: ", d.architectureDiagramNote),
+    bullet("Circuit Schematic & Wiring Diagram: ", d.circuitSchematicNote),
+    bullet("Physical Prototype / CAD Visuals: ", d.prototypeVisualsNote),
+    heading("6. References & External Resources"),
+    bullet("System Architecture & Visual Blueprints: ", d.architectureBlueprintsLink || "Not provided"),
+    bullet("Demonstration & Proof-of-Concept Videos: ", d.demoVideoLink || "Not provided"),
+    bullet("Academic Papers & Technical Literature: ", d.academicPapersLink || "Not provided"),
+    bullet("Software Libraries & Datasheets: ", d.librariesDatasheetsLink || "Not provided"),
+    p(d.conclusion, { before: 140 }),
+    ...buildSignatures([
+      { role: DEFAULT_SIGNATORIES.technicalLeadRole, name: sig.technicalLeadName },
+      { role: DEFAULT_SIGNATORIES.advisorRole, name: sig.advisorName },
+      { role: DEFAULT_SIGNATORIES.sdpHeadRole, name: sig.sdpHeadName },
+    ]),
+  ];
+}
+
+function buildPhotoCell(
+  img: ProcessedImage | undefined,
+  caption: string | undefined,
+  index: number
+): TableCell {
+  if (!img) {
+    return new TableCell({
+      width: { size: 50, type: WidthType.PERCENTAGE },
+      borders: ALL_BORDERS,
+      verticalAlign: VerticalAlign.CENTER,
+      margins: { top: 480, bottom: 480, left: 100, right: 100 },
+      children: [
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          children: [
+            new TextRun({ text: `Photo ${index + 1}`, bold: true, font: FONT, size: 20, color: "64748B" }),
+          ],
+        }),
+      ],
+    });
+  }
+  const { width, height } = scaleToMaxWidth(img.width, img.height, 210);
+  const children: Paragraph[] = [
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      children: [
+        new ImageRun({
+          data: img.buffer,
+          transformation: { width, height },
+          type: img.mime === "image/png" ? "png" : "jpg",
+        } as ConstructorParameters<typeof ImageRun>[0]),
+      ],
+    }),
+  ];
+  if (caption) {
+    children.push(
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { before: 40 },
+        children: [new TextRun({ text: caption, font: FONT, size: 17, color: "334155" })],
+      })
+    );
+  }
+  return new TableCell({
+    width: { size: 50, type: WidthType.PERCENTAGE },
+    borders: ALL_BORDERS,
+    verticalAlign: VerticalAlign.CENTER,
+    margins: { top: 80, bottom: 80, left: 80, right: 80 },
+    children,
+  });
+}
+
+function buildReport(
+  d: ReportData,
+  sig: DocumentPayload["signatories"],
+  images: ProcessedImage[],
+  captions: string[]
+): (Paragraph | Table)[] {
+  return [
+    title("REPORT"),
+    heading("1. Event Overview & Key Details"),
+    bullet("Activity / Event Title: ", d.activityTitle),
+    bullet("Organizing Body / Committee: ", d.organizingBody),
+    bullet("Date & Time: ", d.dateTime),
+    bullet("Venue / Platform: ", d.venuePlatform),
+    bullet("Target Audience / Beneficiaries: ", d.targetAudience),
+    bullet("Total Participation: ", d.totalParticipation),
+    heading("2. Resource Persons / Guest Speakers"),
+    p(d.speakersIntro, { align: AlignmentType.LEFT, after: 60 }),
+    ...(d.speakers && d.speakers.length > 0
+      ? d.speakers.map((s) =>
+          bullet(`${s.name}: `, `${s.designationAffiliation}${s.topic ? ` – ${s.topic}` : ""}`)
+        )
+      : [p("Internal faculty / club-led session.", { align: AlignmentType.LEFT, color: "475569" })]),
+    heading("3. Objectives of the Event"),
+    ...d.objectives.map((o) => bullet(null, o)),
+    heading("4. Detailed Session Summary"),
+    ...d.sessionSummary.map((s) => bullet(`${s.sessionTitle}: `, s.details)),
+    heading("5. Participant Outcomes & Feedback"),
+    p(d.outcomesSummary, { align: AlignmentType.CENTER, after: 120 }),
+    new Table({
+      width: { size: 100, type: WidthType.PERCENTAGE },
+      borders: ALL_BORDERS,
+      rows: [
+        new TableRow({
+          cantSplit: true,
+          children: [
+            buildPhotoCell(images[0], captions[0], 0),
+            buildPhotoCell(images[1], captions[1], 1),
+          ],
+        }),
+        new TableRow({
+          cantSplit: true,
+          children: [
+            buildPhotoCell(images[2], captions[2], 2),
+            buildPhotoCell(images[3], captions[3], 3),
+          ],
+        }),
+      ],
+    }),
+    heading("7. Conclusion"),
+    p(d.conclusion),
+    ...buildSignatures([
+      { role: DEFAULT_SIGNATORIES.advisorRole, name: sig.advisorName },
+      { role: DEFAULT_SIGNATORIES.sdpHeadRole, name: sig.sdpHeadName },
+      { role: DEFAULT_SIGNATORIES.principalRole, name: sig.principalName },
+    ]),
+  ];
+}
+
+export async function buildDocx(
+  payload: DocumentPayload,
+  images: ProcessedImage[] = []
+): Promise<Buffer> {
+  const masthead = await buildMasthead(payload);
+  const captions = (payload.photos || []).map((ph) => ph.caption);
+
+  let body: (Paragraph | Table)[] = [];
+  switch (payload.docType) {
+    case "application":
+      body = buildApplication(payload.data as ApplicationData);
+      break;
+    case "budget_utilization":
+      body = buildBudgetUtilization(payload.data as BudgetUtilizationData, payload.signatories);
+      break;
+    case "closing_meeting":
+      body = buildClosingMeeting(payload.data as ClosingMeetingData);
+      break;
+    case "feedback_form":
+      body = buildFeedbackForm(payload.data as FeedbackFormData);
+      break;
+    case "notice":
+      body = buildNotice(payload.data as NoticeData, payload.signatories);
+      break;
+    case "project_proposal":
+      body = buildProjectProposal(payload.data as ProjectProposalData, payload.signatories);
+      break;
+    case "report":
+      body = buildReport(payload.data as ReportData, payload.signatories, images, captions);
+      break;
   }
 
   const doc = new Document({
-    creator: "AutoReport",
-    title: meta.title,
+    creator: "AutoDraft - AI & ML Club, DPCOE",
+    title: TEMPLATE_REGISTRY[payload.docType].titleText,
     styles: {
       default: {
         document: {
-          run: { font: "Calibri", size: 24 },
-          paragraph: {
-            spacing: { line: 360 },
-          },
+          run: { font: FONT, size: 21 },
+          paragraph: { spacing: { line: 276 } },
         },
       },
     },
@@ -732,28 +777,29 @@ export async function buildDocx(
       {
         properties: {
           page: {
-            size: { orientation: PageOrientation.PORTRAIT },
-            margin: { top: 1080, bottom: 1200, left: 1080, right: 1080 },
-            borders: {
-              pageBorders: {
-                display: "allPages",
-                offsetFrom: "page",
-              },
-              pageBorderTop: { style: BorderStyle.DOUBLE, size: 8, color: "000000", space: 16 },
-              pageBorderBottom: { style: BorderStyle.DOUBLE, size: 8, color: "000000", space: 16 },
-              pageBorderLeft: { style: BorderStyle.DOUBLE, size: 8, color: "000000", space: 16 },
-              pageBorderRight: { style: BorderStyle.DOUBLE, size: 8, color: "000000", space: 16 },
+            size: {
+              orientation: PageOrientation.PORTRAIT,
+              width: 11909,
+              height: 16834,
+            },
+            margin: {
+              top: 1080,
+              bottom: 1080,
+              left: 1140,
+              right: 1140,
+              header: 540,
+              footer: 540,
             },
           },
         },
-        children: docChildren,
+        children: [
+          masthead,
+          new Paragraph({ spacing: { after: 140 }, children: [] }),
+          ...body,
+        ],
       },
     ],
   });
 
-  void Footer;
-  void HeadingLevel;
-  void ALL_BORDERS;
-
-  return await Packer.toBuffer(doc);
+  return Buffer.from(await Packer.toBuffer(doc));
 }
