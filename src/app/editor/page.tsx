@@ -40,6 +40,7 @@ function EditorInner() {
   const [savedNotice, setSavedNotice] = useState(false);
   const [busyExport, setBusyExport] = useState<"pdf" | "docx" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [mobileTab, setMobileTab] = useState<"edit" | "preview">("edit");
 
   useEffect(() => {
     try {
@@ -229,10 +230,40 @@ function EditorInner() {
         </div>
       )}
 
+      {/* Mobile / Tablet View Switcher */}
+      <div className="lg:hidden sticky top-[57px] z-20 bg-white border-b border-slate-200 px-4 py-2 flex gap-2">
+        <button
+          type="button"
+          onClick={() => setMobileTab("edit")}
+          className={`flex-1 py-2 rounded-xl text-xs font-bold transition-colors ${
+            mobileTab === "edit"
+              ? "bg-blue-600 text-white shadow-xs"
+              : "bg-slate-100 text-slate-600"
+          }`}
+        >
+          Edit Content
+        </button>
+        <button
+          type="button"
+          onClick={() => setMobileTab("preview")}
+          className={`flex-1 py-2 rounded-xl text-xs font-bold transition-colors ${
+            mobileTab === "preview"
+              ? "bg-blue-600 text-white shadow-xs"
+              : "bg-slate-100 text-slate-600"
+          }`}
+        >
+          Live Preview
+        </button>
+      </div>
+
       {/* Split Workspace */}
-      <main className="flex-1 max-w-[1600px] w-full mx-auto p-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <main className="flex-1 max-w-[1600px] w-full mx-auto p-3.5 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Left: AI Chat + Structured Editor */}
-        <section className="lg:col-span-5 space-y-4">
+        <section
+          className={`lg:col-span-5 space-y-4 ${
+            mobileTab === "edit" ? "block" : "hidden lg:block"
+          }`}
+        >
           <AIChatPanel
             docType={payload.docType}
             data={payload.data}
@@ -279,7 +310,11 @@ function EditorInner() {
         </section>
 
         {/* Right: Sticky A4 Preview */}
-        <section className="lg:col-span-7 lg:sticky lg:top-[76px] self-start">
+        <section
+          className={`lg:col-span-7 lg:sticky lg:top-[76px] self-start ${
+            mobileTab === "preview" ? "block" : "hidden lg:block"
+          }`}
+        >
           <LivePreview payload={syncedPayload} />
         </section>
       </main>

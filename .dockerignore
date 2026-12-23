@@ -1,0 +1,13 @@
+node_modules
+.next
+.git
+.gitignore
+.cache
+.env
+.env.*
+*.log
+*.zip
+tsconfig.tsbuildinfo
+.idea
+README.md
+GEMINI.md
