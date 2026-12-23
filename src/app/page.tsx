@@ -14,6 +14,7 @@ import {
   Trash2,
   Clock,
   FileCheck2,
+  Download,
 } from "lucide-react";
 import {
   CLUB_DISPLAY_NAME,
@@ -206,34 +207,50 @@ export default function HomePage() {
             {TEMPLATE_LIST.map((tpl) => {
               const iconStyle = ICON_STYLES[tpl.accent] || ICON_STYLES.blue;
               return (
-                <Link
+                <div
                   key={tpl.id}
-                  href={`/wizard?type=${tpl.id}`}
                   className="group rounded-2xl border border-slate-200/90 bg-white p-6 flex flex-col gap-4 transition-all duration-200 hover:border-slate-300 hover:shadow-md hover:-translate-y-0.5"
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className={`h-11 w-11 rounded-xl flex items-center justify-center shrink-0 ${iconStyle}`}>
-                      {ICONS[tpl.id]}
+                  <Link href={`/wizard?type=${tpl.id}`} className="flex flex-col gap-4 flex-1">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className={`h-11 w-11 rounded-xl flex items-center justify-center shrink-0 ${iconStyle}`}>
+                        {ICONS[tpl.id]}
+                      </div>
+                      <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                        {tpl.mastheadLabel}
+                      </span>
                     </div>
-                    <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-                      {tpl.mastheadLabel}
-                    </span>
-                  </div>
 
-                  <div className="space-y-1.5 flex-1">
-                    <h2 className="text-[16px] font-semibold text-slate-900 group-hover:text-blue-700 transition-colors">
-                      {tpl.label}
-                    </h2>
-                    <p className="text-[13px] text-slate-600 leading-relaxed">
-                      {SHORT_DESCRIPTIONS[tpl.id]}
-                    </p>
-                  </div>
+                    <div className="space-y-1.5 flex-1">
+                      <h2 className="text-[16px] font-semibold text-slate-900 group-hover:text-blue-700 transition-colors">
+                        {tpl.label}
+                      </h2>
+                      <p className="text-[13px] text-slate-600 leading-relaxed">
+                        {SHORT_DESCRIPTIONS[tpl.id]}
+                      </p>
+                    </div>
+                  </Link>
 
-                  <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-slate-700 group-hover:text-blue-700 transition-colors">
-                    <span>Open Template</span>
-                    <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                  <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                    <Link
+                      href={`/wizard?type=${tpl.id}`}
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 hover:text-blue-800 transition-colors"
+                    >
+                      <span>Open Template</span>
+                      <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                    </Link>
+
+                    <a
+                      href={`/api/templates/${tpl.id}`}
+                      download
+                      title={`Download raw ${tpl.label} DOCX template`}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 hover:border-slate-300 text-slate-700 px-2.5 py-1.5 text-[11px] font-semibold transition-colors"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      Raw DOCX
+                    </a>
                   </div>
-                </Link>
+                </div>
               );
             })}
           </div>

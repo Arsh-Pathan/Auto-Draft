@@ -11,6 +11,7 @@ import {
   AlertCircle,
   ClipboardPaste,
   SlidersHorizontal,
+  Download,
 } from "lucide-react";
 import { TEMPLATE_LIST, TEMPLATE_REGISTRY, type DocType } from "@/lib/constants";
 import { createDefaultPayload } from "@/lib/defaults";
@@ -402,7 +403,16 @@ function WizardInner() {
             onSelectActive={setActiveKeyId}
           />
 
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-3 pt-3 border-t border-slate-100">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-3 border-t border-slate-100">
+            <a
+              href={`/api/templates/${docType}`}
+              download
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 px-4 py-3 text-xs font-semibold transition-colors"
+            >
+              <Download className="h-4 w-4" />
+              Raw DOCX Template
+            </a>
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
             <button
               type="button"
               onClick={handleStartBlank}
@@ -428,6 +438,7 @@ function WizardInner() {
                 </>
               )}
             </button>
+            </div>
           </div>
         </form>
       </div>
