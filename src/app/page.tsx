@@ -12,30 +12,56 @@ import {
   Lightbulb,
   ArrowRight,
   Trash2,
+  Clock,
+  FileCheck2,
 } from "lucide-react";
-import { TEMPLATE_LIST, TEMPLATE_REGISTRY, type DocType } from "@/lib/constants";
+import {
+  CLUB_DISPLAY_NAME,
+  DEFAULT_ACADEMIC_YEAR,
+  DEFAULT_SEMESTER,
+  TEMPLATE_LIST,
+  TEMPLATE_REGISTRY,
+  type DocType,
+} from "@/lib/constants";
 import type { DocumentPayload } from "@/lib/schemas";
 
 const STORAGE_KEY = "autodraft_v2_payload";
 
 const ICONS: Record<DocType, React.ReactNode> = {
-  report: <FileText className="h-6 w-6" />,
-  application: <Mail className="h-6 w-6" />,
-  budget_utilization: <ReceiptIndianRupee className="h-6 w-6" />,
-  closing_meeting: <Users className="h-6 w-6" />,
-  feedback_form: <ClipboardList className="h-6 w-6" />,
-  notice: <Megaphone className="h-6 w-6" />,
-  project_proposal: <Lightbulb className="h-6 w-6" />,
+  report: <FileText className="h-5 w-5" />,
+  application: <Mail className="h-5 w-5" />,
+  budget_utilization: <ReceiptIndianRupee className="h-5 w-5" />,
+  closing_meeting: <Users className="h-5 w-5" />,
+  feedback_form: <ClipboardList className="h-5 w-5" />,
+  notice: <Megaphone className="h-5 w-5" />,
+  project_proposal: <Lightbulb className="h-5 w-5" />,
 };
 
-const ACCENTS: Record<string, string> = {
-  blue: "bg-blue-50 text-blue-700 border-blue-200 hover:border-blue-400",
-  indigo: "bg-indigo-50 text-indigo-700 border-indigo-200 hover:border-indigo-400",
-  emerald: "bg-emerald-50 text-emerald-700 border-emerald-200 hover:border-emerald-400",
-  teal: "bg-teal-50 text-teal-700 border-teal-200 hover:border-teal-400",
-  amber: "bg-amber-50 text-amber-700 border-amber-200 hover:border-amber-400",
-  rose: "bg-rose-50 text-rose-700 border-rose-200 hover:border-rose-400",
-  violet: "bg-violet-50 text-violet-700 border-violet-200 hover:border-violet-400",
+const ICON_STYLES: Record<string, string> = {
+  blue: "bg-blue-50 text-blue-700 ring-1 ring-blue-200/80",
+  indigo: "bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200/80",
+  emerald: "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80",
+  teal: "bg-teal-50 text-teal-700 ring-1 ring-teal-200/80",
+  amber: "bg-amber-50 text-amber-700 ring-1 ring-amber-200/80",
+  rose: "bg-rose-50 text-rose-700 ring-1 ring-rose-200/80",
+  violet: "bg-violet-50 text-violet-700 ring-1 ring-violet-200/80",
+};
+
+const SHORT_DESCRIPTIONS: Record<DocType, string> = {
+  report:
+    "Post-event report with overview, speakers, objectives, session summary, photo gallery, and signatories.",
+  application:
+    "Formal permission and request letter addressed to the Principal, HOD, or faculty authorities.",
+  budget_utilization:
+    "Itemized expense breakdown with automatic totals, receipt links, outcomes, and approvals.",
+  closing_meeting:
+    "SDP closing meeting record with schedule, challenges, recommendations, and faculty attendance.",
+  feedback_form:
+    "Printable participant feedback sheet ready for distribution with a structured 15-row response table.",
+  notice:
+    "Official announcement or circular with audience, subject, body text, and institutional signatories.",
+  project_proposal:
+    "Technical proposal detailing scope, architecture, budget table, 30-day milestones, and references.",
 };
 
 export default function HomePage() {
@@ -56,137 +82,156 @@ export default function HomePage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col">
-      {/* Header */}
-      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
-        <div className="max-w-7xl mx-auto px-6 py-3.5 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5">
+    <div className="min-h-screen bg-[#f8fafc] text-slate-900 flex flex-col">
+      {/* Top Institutional Header */}
+      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/90">
+        <div className="max-w-6xl mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5 min-w-0">
             <Image
               src="/template-assets/dpes-logo.png"
               alt="Dhole Patil Education Society"
               width={110}
-              height={46}
-              className="h-10 w-auto object-contain"
+              height={44}
+              className="h-9 w-auto object-contain shrink-0"
               priority
             />
-            <div className="h-7 w-px bg-slate-300 hidden sm:block" />
-            <div className="hidden sm:block">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-blue-700">
-                AI &amp; ML Club · DPCOE
+            <div className="h-7 w-px bg-slate-200 hidden sm:block" />
+            <div className="hidden sm:block min-w-0">
+              <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#cc4125] leading-tight">
+                Dhole Patil College of Engineering
               </p>
-              <p className="text-xs text-slate-500">
-                Official Document Studio · A.Y. 2026-27
+              <p className="text-xs font-medium text-slate-600 leading-tight mt-0.5">
+                {CLUB_DISPLAY_NAME} · Document Portal
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-3">
+
+          <div className="flex items-center gap-3 shrink-0">
+            <span className="hidden md:inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-[11px] font-semibold text-slate-600">
+              {DEFAULT_ACADEMIC_YEAR}, {DEFAULT_SEMESTER}
+            </span>
             <Image
               src="/template-assets/naac-badge.jpg"
               alt="NAAC A+ Accredited"
-              width={56}
-              height={40}
-              className="h-9 w-auto object-contain hidden sm:block"
+              width={52}
+              height={36}
+              className="h-8 w-auto object-contain hidden sm:block"
             />
             {saved && (
               <Link
                 href={`/editor?type=${saved.docType}`}
-                className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 text-xs font-semibold shadow-sm transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white px-3.5 py-2 text-xs font-semibold transition-colors"
               >
+                <Clock className="h-3.5 w-3.5" />
                 Resume Draft
-                <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             )}
           </div>
         </div>
       </header>
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-6 py-10 space-y-10">
-        {/* Hero */}
-        <section className="rounded-3xl bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 text-white p-8 md:p-12 shadow-xl">
-          <div className="max-w-3xl space-y-4">
-            <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-blue-200 border border-white/15">
-              Powered by Gemini Interactions API &amp; Structured JSON Output
-            </span>
-            <h1 className="text-3xl md:text-5xl font-extrabold tracking-tight leading-tight">
-              AutoDraft Studio
-            </h1>
-            <p className="text-slate-300 text-sm md:text-base leading-relaxed">
-              Generate pixel-accurate PDF and DOCX files across all 7 official DPCOE AI &amp; ML Club templates — built with strict Zod schema validation, self-healing retries, and stateful AI refinement.
+      <main className="flex-1 max-w-6xl w-full mx-auto px-5 sm:px-8 py-10 sm:py-14 space-y-10">
+        {/* Clean Page Header */}
+        <section className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-slate-200 pb-8">
+          <div className="space-y-2.5 max-w-2xl">
+            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-blue-700">
+              Official Club Templates
             </p>
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+              Create &amp; Export Club Documents
+            </h1>
+            <p className="text-sm sm:text-[15px] text-slate-600 leading-relaxed">
+              Select a format below to prepare formatted reports, applications, notices, proposals, and records ready for PDF and Word export.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-4 text-xs text-slate-500 shrink-0">
+            <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 shadow-xs">
+              <FileCheck2 className="h-4 w-4 text-emerald-600" />
+              <div>
+                <p className="font-bold text-slate-900 leading-none">{TEMPLATE_LIST.length}</p>
+                <p className="text-[11px] text-slate-500 mt-0.5">Official Formats</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 shadow-xs">
+              <FileText className="h-4 w-4 text-blue-600" />
+              <div>
+                <p className="font-bold text-slate-900 leading-none">PDF &amp; DOCX</p>
+                <p className="text-[11px] text-slate-500 mt-0.5">Print-Ready</p>
+              </div>
+            </div>
           </div>
         </section>
 
-        {/* Saved Draft Banner */}
+        {/* Saved Draft Card */}
         {saved && (
-          <section className="rounded-2xl border border-emerald-200 bg-emerald-50/80 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
-                Saved Local Session
-              </p>
-              <p className="text-base font-bold text-slate-900">
-                {TEMPLATE_REGISTRY[saved.docType]?.label || saved.docType} —{" "}
-                <span className="font-medium text-slate-600">
-                  {saved.data?.filename || "Untitled Draft"}
-                </span>
-              </p>
+          <section className="rounded-2xl border border-slate-200 bg-white p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="h-10 w-10 rounded-xl bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 flex items-center justify-center shrink-0">
+                <Clock className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700">
+                  Saved Draft
+                </p>
+                <p className="text-sm font-semibold text-slate-900 truncate">
+                  {TEMPLATE_REGISTRY[saved.docType]?.label || saved.docType}
+                  {saved.data?.filename ? ` · ${saved.data.filename}` : ""}
+                </p>
+              </div>
             </div>
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
                 onClick={clearSaved}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-white hover:bg-red-50 text-red-600 px-3.5 py-2 text-xs font-semibold"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white hover:bg-red-50 hover:text-red-600 hover:border-red-200 text-slate-600 px-3 py-2 text-xs font-medium transition-colors"
               >
                 <Trash2 className="h-3.5 w-3.5" />
-                Clear
+                Discard
               </button>
               <Link
                 href={`/editor?type=${saved.docType}`}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white px-4 py-2 text-xs font-semibold"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white px-4 py-2 text-xs font-semibold transition-colors"
               >
-                Open in Editor
+                Continue Editing
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
           </section>
         )}
 
-        {/* All 7 Templates Grid */}
-        <section className="space-y-5">
-          <div>
-            <h2 className="text-xl font-bold text-slate-900">Official Templates (7)</h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Directly integrated from the official AI &amp; ML Club DOCX templates without altering the originals.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        {/* Template Cards Grid */}
+        <section>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
             {TEMPLATE_LIST.map((tpl) => {
-              const accentBadge = ACCENTS[tpl.accent] || ACCENTS.blue;
+              const iconStyle = ICON_STYLES[tpl.accent] || ICON_STYLES.blue;
               return (
                 <Link
                   key={tpl.id}
                   href={`/wizard?type=${tpl.id}`}
-                  className="group rounded-2xl border border-slate-200 bg-white p-6 shadow-xs hover:shadow-lg hover:border-blue-300 transition-all flex flex-col gap-4"
+                  className="group rounded-2xl border border-slate-200/90 bg-white p-6 flex flex-col gap-4 transition-all duration-200 hover:border-slate-300 hover:shadow-md hover:-translate-y-0.5"
                 >
-                  <div className="flex items-center justify-between">
-                    <div className={`h-12 w-12 rounded-xl border flex items-center justify-center ${accentBadge}`}>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className={`h-11 w-11 rounded-xl flex items-center justify-center shrink-0 ${iconStyle}`}>
                       {ICONS[tpl.id]}
                     </div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
                       {tpl.mastheadLabel}
                     </span>
                   </div>
+
                   <div className="space-y-1.5 flex-1">
-                    <h3 className="text-lg font-bold text-slate-900 group-hover:text-blue-700 transition-colors">
+                    <h2 className="text-[16px] font-semibold text-slate-900 group-hover:text-blue-700 transition-colors">
                       {tpl.label}
-                    </h3>
-                    <p className="text-xs text-slate-600 leading-relaxed">
-                      {tpl.description}
+                    </h2>
+                    <p className="text-[13px] text-slate-600 leading-relaxed">
+                      {SHORT_DESCRIPTIONS[tpl.id]}
                     </p>
                   </div>
-                  <div className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-600 group-hover:gap-2.5 transition-all">
-                    Start Drafting
-                    <ArrowRight className="h-3.5 w-3.5" />
+
+                  <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-slate-700 group-hover:text-blue-700 transition-colors">
+                    <span>Open Template</span>
+                    <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
                   </div>
                 </Link>
               );
@@ -195,8 +240,14 @@ export default function HomePage() {
         </section>
       </main>
 
-      <footer className="bg-white border-t border-slate-200 py-6 px-6 text-center text-xs text-slate-500">
-        AI &amp; ML Club · Dhole Patil College of Engineering, Pune · Built with Next.js 15 &amp; Google GenAI SDK (`@google/genai`)
+      {/* Clean Institutional Footer */}
+      <footer className="border-t border-slate-200 bg-white">
+        <div className="max-w-6xl mx-auto px-5 sm:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+          <p className="font-medium text-slate-700">
+            {CLUB_DISPLAY_NAME} · Dhole Patil College of Engineering, Pune
+          </p>
+          <p>{DEFAULT_ACADEMIC_YEAR} · {DEFAULT_SEMESTER}</p>
+        </div>
       </footer>
     </div>
   );

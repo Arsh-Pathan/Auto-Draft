@@ -36,7 +36,7 @@ export function AIChatPanel({
     {
       id: "welcome",
       role: "assistant",
-      text: "Ask me to refine wording, add speakers/budget items, tighten tone, or update any field using Gemini's structured Interactions API.",
+      text: "Ask me to refine wording, adjust tone, add speakers or budget items, or update any section of your document.",
     },
   ]);
   const endRef = useRef<HTMLDivElement>(null);
@@ -77,12 +77,7 @@ export function AIChatPanel({
       onUpdateData(json.data);
       if (json.interactionId) onInteractionId(json.interactionId);
 
-      const meta = [
-        json.modelUsed,
-        json.retriedValidation ? "auto-repaired schema" : "schema verified",
-      ]
-        .filter(Boolean)
-        .join(" · ");
+      const meta = json.modelUsed ? "Updated" : undefined;
 
       setMessages((prev) => [
         ...prev,
@@ -117,12 +112,7 @@ export function AIChatPanel({
       >
         <span className="flex items-center gap-2">
           <Sparkles className="h-4 w-4" />
-          AI Refinement Assistant
-          {interactionId && (
-            <span className="text-[10px] font-medium bg-white/20 px-2 py-0.5 rounded-full">
-              Stateful Turn
-            </span>
-          )}
+          Writing Assistant
         </span>
         {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
       </button>
@@ -159,7 +149,7 @@ export function AIChatPanel({
             ))}
             {busy && (
               <div className="text-[11px] text-blue-700 bg-blue-50 border border-blue-100 rounded-xl px-3 py-2 w-fit font-medium">
-                Gemini is updating the structured document…
+                Updating your document…
               </div>
             )}
             <div ref={endRef} />

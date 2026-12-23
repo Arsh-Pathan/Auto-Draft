@@ -231,7 +231,7 @@ function WizardInner() {
               rows={5}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Paste rough bullet notes, names, numbers, expenses, speakers, or event details. Gemini will preserve all facts verbatim and format them into the exact official template schema."
+              placeholder="Paste rough bullet notes, names, numbers, expenses, speakers, or event details. Your facts will be preserved accurately in the official template format."
               className="w-full rounded-xl border border-slate-300 px-3.5 py-3 text-sm focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
             />
           </div>
