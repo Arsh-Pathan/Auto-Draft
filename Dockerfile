@@ -22,7 +22,7 @@ RUN apk add --no-cache \
       ttf-freefont
 
 COPY package.json package-lock.json ./
-RUN npm ci --no-audit --no-fund --prefer-offline --legacy-peer-deps
+RUN npm ci --include=dev --no-audit --no-fund --prefer-offline --legacy-peer-deps
 
 COPY . .
 RUN npm run build
