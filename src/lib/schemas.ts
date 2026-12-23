@@ -90,20 +90,35 @@ export const ClosingMeetingDataSchema = z.object({
 });
 
 /* ── 4. Feedback Form Template ── */
-export const FeedbackResponseRowSchema = z.object({
-  participantName: z.string().default(""),
-  departmentClass: z.string().default(""),
-  rating: z.string().default(""),
-  comments: z.string().default(""),
+export const FeedbackCriteriaRowSchema = z.object({
+  label: z.string(),
+  selectedRating: z
+    .enum(["", "Excellent", "Good", "Fair", "Satisfactory", "Poor"])
+    .default(""),
 });
 
 export const FeedbackFormDataSchema = z.object({
   filename: z.string().describe("Suggested concise filename without extension"),
-  eventTitle: z.string().default(""),
-  overview: z.string().default(
-    "Thank you for participating in the AI & ML Club initiative. Please provide your valuable feedback below to help us evaluate the session quality, content relevance, and overall organization, allowing us to improve future events and technical workshops."
-  ),
-  responses: z.array(FeedbackResponseRowSchema).default([]),
+  formTitle: z.string().default("[Title of feedback form]."),
+  scaleLabels: z
+    .array(z.string())
+    .default(["Excellent", "Good", "Fair", "Satisfactory", "Poor"]),
+  criteria: z
+    .array(FeedbackCriteriaRowSchema)
+    .min(1)
+    .default([
+      { label: "Quality of session", selectedRating: "" },
+      { label: "Content delivery", selectedRating: "" },
+      { label: "Relevance in the current scenario", selectedRating: "" },
+      { label: "Interaction of speaker", selectedRating: "" },
+      { label: "Overall usefulness of the session", selectedRating: "" },
+    ]),
+  commentsPrompt: z
+    .string()
+    .default(
+      "Please share any additional feedback, topics of interest, or suggestions for future workshops:"
+    ),
+  commentsText: z.string().default(""),
   includePhotoIndices: z.array(z.number()).optional().describe("0-based indices of uploaded photos worth including (empty [] if none are relevant)"),
   suggestedCaptions: z.array(z.string()).optional().describe("Optional short captions for uploaded photos, in order"),
 });

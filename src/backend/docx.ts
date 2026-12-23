@@ -477,44 +477,89 @@ function buildClosingMeeting(d: ClosingMeetingData): (Paragraph | Table)[] {
 }
 
 function buildFeedbackForm(d: FeedbackFormData): (Paragraph | Table)[] {
-  const rows = [...(d.responses || [])];
-  while (rows.length < 15) {
-    rows.push({ participantName: "", departmentClass: "", rating: "", comments: "" });
+  const scales =
+    d.scaleLabels && d.scaleLabels.length > 0
+      ? d.scaleLabels
+      : ["Excellent", "Good", "Fair", "Satisfactory", "Poor"];
+  const criteria = d.criteria || [];
+  const scaleWidth = Math.floor(58 / scales.length);
+
+  const blocks: (Paragraph | Table)[] = [
+    title("FEEDBACK FORM"),
+  ];
+
+  if (d.formTitle) {
+    blocks.push(
+      p(d.formTitle, { align: AlignmentType.CENTER, size: 22, after: 280 })
+    );
   }
 
-  return [
-    title("FEEDBACK FORM"),
-    heading("Overview"),
-    p(d.overview),
-    heading("Participant Responses"),
+  blocks.push(
     new Table({
       width: { size: 100, type: WidthType.PERCENTAGE },
       borders: ALL_BORDERS,
       rows: [
         new TableRow({
           children: [
-            cell("Sr.", { width: 7, bold: true, align: AlignmentType.CENTER, shade: true }),
-            cell("Participant Name", { width: 26, bold: true, shade: true }),
-            cell("Department / Class", { width: 20, bold: true, shade: true }),
-            cell("Rating (1-5)", { width: 13, bold: true, align: AlignmentType.CENTER, shade: true }),
-            cell("Comments / Suggestions", { width: 34, bold: true, shade: true }),
+            cell("", { width: 7, bold: true, align: AlignmentType.CENTER, shade: true }),
+            cell("", { width: 35, bold: true, shade: true }),
+            ...scales.map((label) =>
+              cell(label, {
+                width: scaleWidth,
+                bold: true,
+                align: AlignmentType.CENTER,
+                shade: true,
+              })
+            ),
           ],
         }),
-        ...rows.map(
-          (r, i) =>
+        ...criteria.map(
+          (row, idx) =>
             new TableRow({
               children: [
-                cell(String(i + 1), { width: 7, align: AlignmentType.CENTER, minHeight: 120 }),
-                cell(r.participantName, { width: 26, minHeight: 120 }),
-                cell(r.departmentClass, { width: 20, minHeight: 120 }),
-                cell(r.rating, { width: 13, align: AlignmentType.CENTER, minHeight: 120 }),
-                cell(r.comments, { width: 34, minHeight: 120 }),
+                cell(String(idx + 1), {
+                  width: 7,
+                  align: AlignmentType.CENTER,
+                  minHeight: 200,
+                }),
+                cell(row.label, { width: 35, minHeight: 200 }),
+                ...scales.map((label) =>
+                  cell(
+                    row.selectedRating && row.selectedRating === label ? "✓" : "",
+                    {
+                      width: scaleWidth,
+                      bold: true,
+                      align: AlignmentType.CENTER,
+                      minHeight: 200,
+                    }
+                  )
+                ),
               ],
             })
         ),
       ],
     }),
-  ];
+    heading("Comments & Suggestions"),
+    p(d.commentsPrompt, { align: AlignmentType.LEFT, after: 160 })
+  );
+
+  if (d.commentsText?.trim()) {
+    blocks.push(p(d.commentsText, { align: AlignmentType.LEFT, after: 200 }));
+  } else {
+    for (let i = 0; i < 3; i++) {
+      blocks.push(
+        new Paragraph({
+          spacing: { before: 240, after: 80 },
+          border: {
+            bottom: { style: BorderStyle.SINGLE, size: 6, color: "000000" },
+          },
+          children: [new TextRun({ text: "", font: FONT, size: 21 })],
+        })
+      );
+    }
+  }
+
+  return blocks;
 }
 
 function buildNotice(

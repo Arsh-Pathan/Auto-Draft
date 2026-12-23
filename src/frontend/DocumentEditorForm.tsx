@@ -355,74 +355,104 @@ export function DocumentEditorForm({
         {docType === "feedback_form" && (() => {
           const d = data as FeedbackFormData;
           const set = (patch: Partial<FeedbackFormData>) => onDataChange({ ...d, ...patch });
+          const ratingOptions = ["", "Excellent", "Good", "Fair", "Satisfactory", "Poor"] as const;
           return (
             <>
-              <Field label="Event Title (for filename)" value={d.eventTitle} onChange={(v) => set({ eventTitle: v })} />
-              <Area label="Overview Paragraph" value={d.overview} onChange={(v) => set({ overview: v })} rows={3} />
-              <div className="flex items-center justify-between">
-                <label className={labelCls}>Pre-filled Responses (blank rows pad to 15)</label>
-                <button
-                  type="button"
-                  onClick={() =>
-                    set({
-                      responses: [
-                        ...d.responses,
-                        { participantName: "", departmentClass: "", rating: "", comments: "" },
-                      ],
-                    })
-                  }
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600"
-                >
-                  <Plus className="h-3 w-3" /> Add Row
-                </button>
-              </div>
-              <div className="space-y-1.5 max-h-64 overflow-y-auto pr-1">
-                {d.responses.map((r, i) => (
-                  <div key={i} className="grid grid-cols-12 gap-1.5 items-center">
-                    <span className="col-span-1 text-[11px] text-slate-500 text-center">{i + 1}</span>
-                    <input
-                      className={`${inputCls} col-span-3`}
-                      placeholder="Name"
-                      value={r.participantName}
-                      onChange={(e) => {
-                        const next = [...d.responses];
-                        next[i] = { ...r, participantName: e.target.value };
-                        set({ responses: next });
-                      }}
-                    />
-                    <input
-                      className={`${inputCls} col-span-3`}
-                      placeholder="Dept / Class"
-                      value={r.departmentClass}
-                      onChange={(e) => {
-                        const next = [...d.responses];
-                        next[i] = { ...r, departmentClass: e.target.value };
-                        set({ responses: next });
-                      }}
-                    />
-                    <input
-                      className={`${inputCls} col-span-2`}
-                      placeholder="1–5"
-                      value={r.rating}
-                      onChange={(e) => {
-                        const next = [...d.responses];
-                        next[i] = { ...r, rating: e.target.value };
-                        set({ responses: next });
-                      }}
-                    />
-                    <input
-                      className={`${inputCls} col-span-3`}
-                      placeholder="Comments"
-                      value={r.comments}
-                      onChange={(e) => {
-                        const next = [...d.responses];
-                        next[i] = { ...r, comments: e.target.value };
-                        set({ responses: next });
-                      }}
-                    />
+              <Field
+                label="Feedback Form Title"
+                value={d.formTitle}
+                onChange={(v) => set({ formTitle: v })}
+                placeholder="e.g. Hands-On GenAI Workshop"
+              />
+
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <label className={labelCls}>
+                    Evaluation Criteria (click a rating to pre-check, or leave Blank)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      set({
+                        criteria: [...d.criteria, { label: "", selectedRating: "" }],
+                      })
+                    }
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600"
+                  >
+                    <Plus className="h-3 w-3" /> Add Criterion
+                  </button>
+                </div>
+
+                {d.criteria.map((row, i) => (
+                  <div
+                    key={i}
+                    className="rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 space-y-2"
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] font-bold text-slate-400 w-5 text-center shrink-0">
+                        {i + 1}
+                      </span>
+                      <input
+                        className={inputCls}
+                        placeholder="e.g. Quality of session"
+                        value={row.label}
+                        onChange={(e) => {
+                          const next = [...d.criteria];
+                          next[i] = { ...row, label: e.target.value };
+                          set({ criteria: next });
+                        }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          set({ criteria: d.criteria.filter((_, idx) => idx !== i) })
+                        }
+                        className="p-1.5 text-slate-400 hover:text-red-600 shrink-0"
+                        title="Remove criterion"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap gap-1 pl-7">
+                      {ratingOptions.map((opt) => {
+                        const active = (row.selectedRating || "") === opt;
+                        return (
+                          <button
+                            key={opt || "blank"}
+                            type="button"
+                            onClick={() => {
+                              const next = [...d.criteria];
+                              next[i] = { ...row, selectedRating: opt };
+                              set({ criteria: next });
+                            }}
+                            className={`px-2 py-0.5 rounded-md text-[10px] font-semibold border transition-colors ${
+                              active
+                                ? "bg-blue-600 text-white border-blue-600"
+                                : "bg-white text-slate-600 border-slate-200 hover:border-slate-300"
+                            }`}
+                          >
+                            {opt || "Blank"}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 ))}
               </div>
+
+              <Area
+                label="Comments Prompt"
+                value={d.commentsPrompt}
+                onChange={(v) => set({ commentsPrompt: v })}
+                rows={2}
+              />
+              <Area
+                label="Pre-filled Comments (leave blank for 3 writing lines)"
+                value={d.commentsText}
+                onChange={(v) => set({ commentsText: v })}
+                rows={3}
+                placeholder="Optional — leave empty to print blank lines."
+              />
             </>
           );
         })()}

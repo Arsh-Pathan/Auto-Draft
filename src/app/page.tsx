@@ -57,7 +57,7 @@ const SHORT_DESCRIPTIONS: Record<DocType, string> = {
   closing_meeting:
     "SDP closing meeting record with schedule, challenges, recommendations, and faculty attendance.",
   feedback_form:
-    "Printable participant feedback sheet ready for distribution with a structured 15-row response table.",
+    "Printable session feedback sheet with a 5-point rating matrix (Excellent to Poor) and comments section.",
   notice:
     "Official announcement or circular with audience, subject, body text, and institutional signatories.",
   project_proposal:

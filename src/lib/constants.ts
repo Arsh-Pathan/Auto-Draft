@@ -104,7 +104,7 @@ export const TEMPLATE_REGISTRY: Record<DocType, TemplateInfo> = {
     titleText: "FEEDBACK FORM",
     templateFile: "AI & ML - Feedback Form Template.docx",
     description:
-      "Printable participant feedback collection sheet with overview and 15-row response table (or pre-filled participant responses).",
+      "Printable session feedback sheet with rating matrix (Excellent to Poor) and Comments & Suggestions section.",
     supportsPhotos: true,
     photoHint: "Optional — Gemini decides whether to include relevant images or omit them.",
     accent: "amber",

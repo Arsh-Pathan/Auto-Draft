@@ -87,15 +87,18 @@ export function getDefaultDocumentData<T extends DocType>(docType: T): DocumentD
 
     feedback_form: {
       filename: "AIML_Feedback_Form",
-      eventTitle: "",
-      overview:
-        "Thank you for participating in the AI & ML Club initiative. Please provide your valuable feedback below to help us evaluate the session quality, content relevance, and overall organization, allowing us to improve future events and technical workshops.",
-      responses: Array.from({ length: 15 }, () => ({
-        participantName: "",
-        departmentClass: "",
-        rating: "",
-        comments: "",
-      })),
+      formTitle: "[Title of feedback form].",
+      scaleLabels: ["Excellent", "Good", "Fair", "Satisfactory", "Poor"],
+      criteria: [
+        { label: "Quality of session", selectedRating: "" },
+        { label: "Content delivery", selectedRating: "" },
+        { label: "Relevance in the current scenario", selectedRating: "" },
+        { label: "Interaction of speaker", selectedRating: "" },
+        { label: "Overall usefulness of the session", selectedRating: "" },
+      ],
+      commentsPrompt:
+        "Please share any additional feedback, topics of interest, or suggestions for future workshops:",
+      commentsText: "",
     },
 
     notice: {

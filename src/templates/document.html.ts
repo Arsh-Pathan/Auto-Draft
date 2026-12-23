@@ -295,50 +295,61 @@ function renderClosingMeeting(d: ClosingMeetingData): string {
 }
 
 function renderFeedbackForm(d: FeedbackFormData): string {
-  const rows = [...(d.responses || [])];
-  while (rows.length < 15) {
-    rows.push({ participantName: "", departmentClass: "", rating: "", comments: "" });
-  }
+  const scales =
+    d.scaleLabels && d.scaleLabels.length > 0
+      ? d.scaleLabels
+      : ["Excellent", "Good", "Fair", "Satisfactory", "Poor"];
+  const criteria = d.criteria || [];
+
+  const commentsArea = d.commentsText?.trim()
+    ? `<p style="margin-top: 8pt; padding: 8pt 10pt; border: 1px solid #cbd5e1; background: #f8fafc; white-space: pre-wrap;">${escapeHtml(d.commentsText)}</p>`
+    : `<div style="margin-top: 18pt;">
+        <div style="border-bottom: 1px solid #000; height: 24pt;"></div>
+        <div style="border-bottom: 1px solid #000; height: 24pt;"></div>
+        <div style="border-bottom: 1px solid #000; height: 24pt;"></div>
+      </div>`;
 
   return `
     <h1 class="doc-title">FEEDBACK FORM</h1>
+    ${d.formTitle ? `<p class="center" style="margin-bottom: 18pt; font-size: 11pt;">${escapeHtml(d.formTitle)}</p>` : ""}
 
-    <h2 class="section-heading">Overview</h2>
-    <p>${escapeHtml(d.overview)}</p>
-
-    <h2 class="section-heading">Participant Responses</h2>
     <table class="data-table feedback-table">
-      <colgroup>
-        <col style="width: 7%" />
-        <col style="width: 26%" />
-        <col style="width: 20%" />
-        <col style="width: 13%" />
-        <col style="width: 34%" />
-      </colgroup>
       <thead>
         <tr>
-          <th class="center">Sr.</th>
-          <th>Participant Name</th>
-          <th>Department / Class</th>
-          <th class="center">Rating (1-5)</th>
-          <th>Comments / Suggestions</th>
+          <th class="center" style="width: 7%;"></th>
+          <th style="width: 35%;"></th>
+          ${scales
+            .map(
+              (label) =>
+                `<th class="center" style="width: ${(58 / scales.length).toFixed(1)}%; font-size: 9.5pt;">${escapeHtml(label)}</th>`
+            )
+            .join("")}
         </tr>
       </thead>
       <tbody>
-        ${rows
+        ${criteria
           .map(
-            (r, idx) => `
+            (row, idx) => `
           <tr>
-            <td class="center">${idx + 1}</td>
-            <td>${escapeHtml(r.participantName)}</td>
-            <td>${escapeHtml(r.departmentClass)}</td>
-            <td class="center">${escapeHtml(r.rating)}</td>
-            <td>${escapeHtml(r.comments)}</td>
+            <td class="center" style="height: 36pt;">${idx + 1}</td>
+            <td style="height: 36pt;">${escapeHtml(row.label)}</td>
+            ${scales
+              .map(
+                (label) =>
+                  `<td class="center" style="height: 36pt; font-size: 13pt; font-weight: 700;">${
+                    row.selectedRating && row.selectedRating === label ? "✓" : ""
+                  }</td>`
+              )
+              .join("")}
           </tr>`
           )
           .join("")}
       </tbody>
     </table>
+
+    <h2 class="section-heading" style="margin-top: 24pt;">Comments &amp; Suggestions</h2>
+    <p class="left" style="margin-bottom: 4pt;">${escapeHtml(d.commentsPrompt)}</p>
+    ${commentsArea}
   `;
 }
 

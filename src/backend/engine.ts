@@ -88,9 +88,11 @@ ${BASE_ACCURACY_RULES}`,
 
   feedback_form: `You are preparing an official "AI & ML - Feedback Form Template" for the AI & ML Club at Dhole Patil College of Engineering (DPCOE), Pune.
 Populate every field accurately:
-- eventTitle: name of the event if provided
-- overview: polite thank-you & feedback request paragraph tailored to the event
-- responses: if the user provided actual participant responses, map them into rows { participantName, departmentClass, rating, comments }. If no responses were given, return an empty array [] (the renderer will print 15 clean blank rows automatically).
+- formTitle: concise title of the feedback form / session (e.g., "Feedback Form – Hands-On GenAI Workshop")
+- scaleLabels: keep ["Excellent", "Good", "Fair", "Satisfactory", "Poor"] unless the user asks for a different scale
+- criteria: keep the 5 standard criteria ("Quality of session", "Content delivery", "Relevance in the current scenario", "Interaction of speaker", "Overall usefulness of the session") with selectedRating: "" for a blank printable form, UNLESS the user asks to add/replace criteria or specifies ratings to pre-fill
+- commentsPrompt: keep "Please share any additional feedback, topics of interest, or suggestions for future workshops:" unless the user asks to customize it
+- commentsText: "" for a blank printable form, or filled text if the user supplies feedback comments.
 ${BASE_ACCURACY_RULES}`,
 
   notice: `You are drafting an official circular/notice for the AI & ML Club at Dhole Patil College of Engineering (DPCOE), Pune.
