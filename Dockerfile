@@ -1,29 +1,18 @@
-# Stage 1: Single deps + build stage (avoids slow node_modules layer copy)
-FROM node:22-alpine AS builder
+FROM node:22-alpine
 WORKDIR /app
-ENV PUPPETEER_SKIP_DOWNLOAD=true \
-    PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true \
-    NEXT_TELEMETRY_DISABLED=1 \
-    npm_config_audit=false \
-    npm_config_fund=false \
-    npm_config_update_notifier=false
 
-COPY package.json package-lock.json ./
-RUN npm ci --no-audit --no-fund --prefer-offline --legacy-peer-deps
-
-COPY . .
-RUN npm run build
-
-# Stage 2: Minimal production runtime with system Chromium
-FROM node:22-alpine AS runner
-WORKDIR /app
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     PORT=3000 \
     HOSTNAME="0.0.0.0" \
     PUPPETEER_SKIP_DOWNLOAD=true \
-    PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium-browser
+    PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true \
+    PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium-browser \
+    npm_config_audit=false \
+    npm_config_fund=false \
+    npm_config_update_notifier=false
 
+# Install system Chromium once (cached by Docker on future deploys)
 RUN apk add --no-cache \
       chromium \
       nss \
@@ -32,15 +21,11 @@ RUN apk add --no-cache \
       ca-certificates \
       ttf-freefont
 
-RUN addgroup --system --gid 1001 nodejs \
- && adduser --system --uid 1001 nextjs
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund --prefer-offline --legacy-peer-deps
 
-COPY --from=builder /app/public ./public
-COPY --from=builder /app/templates ./templates
-COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
-COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+COPY . .
+RUN npm run build
 
-USER nextjs
 EXPOSE 3000
-
-CMD ["node", "server.js"]
+CMD ["npm", "run", "start", "--", "-p", "3000", "-H", "0.0.0.0"]
