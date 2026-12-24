@@ -16,7 +16,6 @@ import {
 import { buildDocx } from "@/backend/docx";
 import { htmlToPdf } from "@/backend/pdf";
 import { renderDocumentHtml } from "@/templates/document.html";
-import { generateStructuredDocument } from "@/backend/engine";
 import { saveArtifact } from "@/lib/mcpStore";
 import { buildExportFilename, isoToday } from "@/lib/utils";
 
@@ -36,7 +35,7 @@ const MCP_TOOLS = [
   {
     name: "list_templates",
     description:
-      "List all 7 official DPCOE AI & ML Club document templates (report, application, budget_utilization, closing_meeting, feedback_form, notice, project_proposal) with descriptions and raw DOCX download URLs.",
+      "List all 7 official DPCOE AI & ML Club document templates (report, application, budget_utilization, closing_meeting, feedback_form, notice, project_proposal) with descriptions and raw DOCX download URLs. No API key required.",
     inputSchema: {
       type: "object",
       properties: {},
@@ -46,7 +45,7 @@ const MCP_TOOLS = [
   {
     name: "get_template_schema",
     description:
-      "Return the exact JSON Schema and default blank data for a specific template so an AI agent can construct a valid document directly without calling Gemini.",
+      "Return the JSON Schema and default blank data for a specific template. Fill the relevant fields yourself from the user's chat (not all fields are compulsory), then call render_document. No API key required.",
     inputSchema: {
       type: "object",
       properties: {
@@ -63,7 +62,7 @@ const MCP_TOOLS = [
   {
     name: "render_document",
     description:
-      "Validate structured document JSON against the official template schema, generate a print-ready DOCX or PDF file, and return a direct download URL (valid for 2 hours). Use this when you (the AI agent) have already filled out the document fields from chat context.",
+      "Generate a print-ready official DPCOE AI & ML Club DOCX or PDF file directly from structured JSON you filled out from chat. No Gemini API key required! Omitted fields automatically use clean defaults/blanks. Returns a direct download URL valid for 2 hours.",
     inputSchema: {
       type: "object",
       properties: {
@@ -80,7 +79,8 @@ const MCP_TOOLS = [
         },
         data: {
           type: "object",
-          description: "Structured document payload matching get_template_schema for docType",
+          description:
+            "Partial or complete document fields matching get_template_schema. Only provide fields relevant to the user's request — missing fields are safely defaulted.",
         },
         header: {
           type: "object",
@@ -103,45 +103,6 @@ const MCP_TOOLS = [
         },
       },
       required: ["docType", "data"],
-      additionalProperties: false,
-    },
-  },
-  {
-    name: "generate_document_from_notes",
-    description:
-      "Pass raw chat notes directly to AutoDraft's Gemini engine to auto-extract fields, validate against the official template schema, generate a DOCX or PDF, and return both the structured JSON and a direct download URL (valid for 2 hours).",
-    inputSchema: {
-      type: "object",
-      properties: {
-        docType: {
-          type: "string",
-          enum: DOC_TYPE_ENUM,
-          description: "Official template ID",
-        },
-        notes: {
-          type: "string",
-          description: "Raw text, WhatsApp message, meeting summary, or event details from chat",
-        },
-        instruction: {
-          type: "string",
-          description: "Optional formatting or tone instruction",
-        },
-        format: {
-          type: "string",
-          enum: ["docx", "pdf"],
-          default: "docx",
-          description: "Output file format (docx or pdf)",
-        },
-        date: {
-          type: "string",
-          description: "Optional masthead date (YYYY-MM-DD)",
-        },
-        apiKey: {
-          type: "string",
-          description: "Optional Gemini API key override (uses server key if omitted)",
-        },
-      },
-      required: ["docType", "notes"],
       additionalProperties: false,
     },
   },
@@ -265,7 +226,11 @@ async function handleToolCall(
       return toolText({ error: `Invalid docType: ${docType}` }, true);
     }
     const format: "docx" | "pdf" = args.format === "pdf" ? "pdf" : "docx";
-    const parsed = DOC_SCHEMAS[docType].safeParse(args.data);
+    const defaults = getDefaultDocumentData(docType) as Record<string, unknown>;
+    const provided = (args.data && typeof args.data === "object" ? args.data : {}) as Record<string, unknown>;
+    const mergedData = { ...defaults, ...provided };
+
+    const parsed = DOC_SCHEMAS[docType].safeParse(mergedData);
     if (!parsed.success) {
       return toolText(
         {
@@ -301,52 +266,6 @@ async function handleToolCall(
 
     const file = await renderAndStore(payload, format, origin);
     return toolText({ ok: true, docType, ...file });
-  }
-
-  if (name === "generate_document_from_notes") {
-    const docType = String(args.docType || "") as DocType;
-    if (!(docType in TEMPLATE_REGISTRY)) {
-      return toolText({ error: `Invalid docType: ${docType}` }, true);
-    }
-    const notes = String(args.notes || "").trim();
-    if (!notes) {
-      return toolText({ error: "notes is required" }, true);
-    }
-    const format: "docx" | "pdf" = args.format === "pdf" ? "pdf" : "docx";
-    const date = typeof args.date === "string" && args.date.trim() ? args.date.trim() : isoToday();
-
-    const gen = await generateStructuredDocument({
-      docType,
-      notes,
-      instruction: typeof args.instruction === "string" ? args.instruction : undefined,
-      apiKey: typeof args.apiKey === "string" ? args.apiKey : undefined,
-    });
-
-    const payload: DocumentPayload = {
-      docType,
-      header: {
-        academicYear: DEFAULT_ACADEMIC_YEAR,
-        semester: DEFAULT_SEMESTER,
-        date,
-      },
-      signatories: {
-        advisorName: DEFAULT_SIGNATORIES.advisorName,
-        sdpHeadName: DEFAULT_SIGNATORIES.sdpHeadName,
-        principalName: DEFAULT_SIGNATORIES.principalName,
-        technicalLeadName: DEFAULT_SIGNATORIES.technicalLeadName,
-      },
-      data: gen.data,
-      photos: [],
-    };
-
-    const file = await renderAndStore(payload, format, origin);
-    return toolText({
-      ok: true,
-      docType,
-      modelUsed: gen.modelUsed,
-      ...file,
-      data: gen.data,
-    });
   }
 
   return toolText({ error: `Unknown tool: ${name}` }, true);
@@ -391,6 +310,8 @@ export async function POST(req: Request) {
         protocolVersion: MCP_PROTOCOL_VERSION,
         capabilities: { tools: {} },
         serverInfo: SERVER_INFO,
+        instructions:
+          "No API key is required! Use YOUR own reasoning to fill out the official DPCOE AI & ML Club templates: (1) call list_templates, (2) call get_template_schema for the chosen docType, (3) fill the relevant fields from chat (missing fields safely default), and (4) call render_document with format 'docx' or 'pdf'. Share the returned downloadUrl with the user.",
       });
     }
 
