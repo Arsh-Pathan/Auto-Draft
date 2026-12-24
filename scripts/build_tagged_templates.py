@@ -200,6 +200,67 @@ def make_loop_marker_p(ref_p_xml: str, marker: str) -> str:
     return f'<w:p>{ppr}{make_run(rpr, marker)}</w:p>'
 
 
+def pin_signature_table_to_bottom(xml: str) -> str:
+    """
+    Replace hardcoded empty spacer paragraphs before the final signature <w:tbl>
+    with a single breathing-room spacer and pin the signature table to the bottom
+    margin of its page via native OOXML <w:tblpPr>.
+
+    Behavior in Microsoft Word:
+    - If content ends with space left on the page -> signatures sit flush at the bottom.
+    - If content fills the page down to the bottom margin -> Word moves the table's
+      anchor onto the next page and renders the signatures flush at the bottom there.
+    """
+    m_body = re.search(r"(<w:body\b[^>]*>)(.*)(</w:body>)", xml, flags=re.S)
+    assert m_body is not None, "Missing <w:body>"
+    body = m_body.group(2)
+
+    items = find_top_level(body)
+    tbl_indices = [i for i, it in enumerate(items) if it[0] == "tbl"]
+    assert tbl_indices, "No tables found for signature pinning"
+    sig_idx = tbl_indices[-1]
+    _, sig_start, sig_end, sig_tbl = items[sig_idx]
+    assert "advisorName" in get_p_text(sig_tbl) or "Club Advisor" in get_p_text(sig_tbl), (
+        "Last table does not appear to be a signature block"
+    )
+
+    # Remove all trailing empty <w:p> spacer paragraphs immediately before the signature table
+    first_empty = sig_idx
+    while first_empty > 0 and items[first_empty - 1][0] == "p":
+        txt = get_p_text(items[first_empty - 1][3]).strip()
+        if txt == "":
+            first_empty -= 1
+        else:
+            break
+
+    # Inject <w:tblpPr> + <w:tblOverlap> in OOXML schema order right after <w:tblStyle .../>
+    tblp_xml = (
+        '<w:tblpPr w:leftFromText="0" w:rightFromText="0" w:topFromText="180" '
+        'w:bottomFromText="0" w:vertAnchor="margin" w:horzAnchor="margin" '
+        'w:tblpXSpec="center" w:tblpYSpec="bottom"/>'
+        '<w:tblOverlap w:val="never"/>'
+    )
+    if "<w:tblpPr" not in sig_tbl:
+        if re.search(r"<w:tblStyle\b[^>]*/>", sig_tbl):
+            sig_tbl = re.sub(
+                r"(<w:tblStyle\b[^>]*/>)",
+                r"\1" + tblp_xml,
+                sig_tbl,
+                count=1,
+            )
+        else:
+            sig_tbl = sig_tbl.replace("<w:tblPr>", "<w:tblPr>" + tblp_xml, 1)
+
+    # Ensure a single empty <w:p> exists right after the signature table before <w:sectPr>
+    after = body[sig_end:]
+    if not re.match(r"\s*<w:p\b", after):
+        after = '<w:p><w:pPr><w:spacing w:before="0" w:after="0"/></w:pPr></w:p>' + after
+
+    cut_start = items[first_empty][1]
+    new_body = body[:cut_start] + sig_tbl + after
+    return xml[: m_body.start(2)] + new_body + xml[m_body.end(2) :]
+
+
 def tag_masthead(xml: str) -> str:
     xml = replace_text_in_matching_p(
         xml,
@@ -568,6 +629,13 @@ def main():
         with zipfile.ZipFile(src, "r") as zin:
             doc_xml = zin.read("word/document.xml").decode("utf-8")
             new_doc_xml = tagger(doc_xml)
+            if fn in {
+                "AI & ML - Budget Utilization Template.docx",
+                "AI & ML - Notice Template.docx",
+                "AI & ML - Project Proposal Template.docx",
+                "AI & ML - Report Template.docx",
+            }:
+                new_doc_xml = pin_signature_table_to_bottom(new_doc_xml)
             # Validate well-formedness WITHOUT writing ElementTree output!
             ET.fromstring(new_doc_xml.encode("utf-8"))
             with zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED) as zout:
