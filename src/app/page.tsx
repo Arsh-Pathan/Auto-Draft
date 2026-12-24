@@ -15,7 +15,9 @@ import {
   Clock,
   FileCheck2,
   Download,
+  Bot,
 } from "lucide-react";
+import { AgentConnectCard } from "@/frontend/AgentConnectCard";
 import {
   CLUB_DISPLAY_NAME,
   DEFAULT_ACADEMIC_YEAR,
@@ -146,7 +148,7 @@ export default function HomePage() {
             </p>
           </div>
 
-          <div className="flex items-center gap-4 text-xs text-slate-500 shrink-0">
+          <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 shrink-0">
             <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 shadow-xs">
               <FileCheck2 className="h-4 w-4 text-emerald-600" />
               <div>
@@ -161,6 +163,13 @@ export default function HomePage() {
                 <p className="text-[11px] text-slate-500 mt-0.5">Print-Ready</p>
               </div>
             </div>
+            <a
+              href="#ai-agent"
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 text-slate-800 px-4 py-2.5 text-xs font-semibold shadow-xs transition-colors"
+            >
+              <Bot className="h-4 w-4 text-slate-700" />
+              Use with AI Agent
+            </a>
           </div>
         </section>
 
@@ -255,6 +264,9 @@ export default function HomePage() {
             })}
           </div>
         </section>
+
+        {/* AI Agent & MCP Connect Card */}
+        <AgentConnectCard />
       </main>
 
       {/* Clean Institutional Footer */}
@@ -263,7 +275,25 @@ export default function HomePage() {
           <p className="font-medium text-slate-700">
             {CLUB_DISPLAY_NAME} · Dhole Patil College of Engineering, Pune
           </p>
-          <p>{DEFAULT_ACADEMIC_YEAR} · {DEFAULT_SEMESTER}</p>
+          <div className="flex items-center gap-4">
+            <a
+              href="/llms.txt"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-slate-900 transition-colors font-mono"
+            >
+              llms.txt
+            </a>
+            <a
+              href="/api/mcp"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-slate-900 transition-colors font-mono"
+            >
+              MCP
+            </a>
+            <span>{DEFAULT_ACADEMIC_YEAR} · {DEFAULT_SEMESTER}</span>
+          </div>
         </div>
       </footer>
     </div>

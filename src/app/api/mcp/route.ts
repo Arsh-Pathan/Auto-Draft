@@ -282,6 +282,8 @@ export async function GET(req: Request) {
       name: SERVER_INFO.name,
       version: SERVER_INFO.version,
       protocolVersion: MCP_PROTOCOL_VERSION,
+      website: origin,
+      llmsTxt: `${origin}/llms.txt`,
       endpoint: `${origin}/api/mcp`,
       transport: "streamable-http (JSON-RPC 2.0 POST)",
       tools: MCP_TOOLS.map((t) => ({ name: t.name, description: t.description })),
