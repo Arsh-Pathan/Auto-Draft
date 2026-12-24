@@ -126,42 +126,63 @@ def replace_top_level_span(body: str, start_idx: int, end_idx_inclusive: int, re
     return body[:s] + replacement + body[e:]
 
 
-def replace_table_rows_loop(tbl_xml: str, row_start: int, row_end_inclusive: int, cell_texts: list[str]) -> str:
-    """Keep row `row_start`'s exact XML/formatting, drop rows row_start+1..row_end_inclusive, replace cell text."""
-    trs = list(re.finditer(r"<w:tr\b.*?</w:tr>", tbl_xml, flags=re.S))
-    first_tr = trs[row_start].group(0)
-    span_start = trs[row_start].start()
-    span_end = trs[row_end_inclusive].end()
-
-    tcs = list(re.finditer(r"<w:tc\b.*?</w:tc>", first_tr, flags=re.S))
+def build_tr_with_texts(tr_xml: str, cell_texts: list[str]) -> str:
+    """Clone a <w:tr> row's exact XML/formatting, replacing each cell's first <w:p> text."""
+    tcs = list(re.finditer(r"<w:tc\b.*?</w:tc>", tr_xml, flags=re.S))
     assert len(tcs) == len(cell_texts), f"Expected {len(cell_texts)} cells, got {len(tcs)}"
-
     parts = []
     last = 0
     for tc_m, new_txt in zip(tcs, cell_texts):
-        parts.append(first_tr[last:tc_m.start()])
+        parts.append(tr_xml[last:tc_m.start()])
         tc_xml = tc_m.group(0)
-        # Replace first <w:p> inside cell with single-run new_txt
         p_m = re.search(r"<w:p(?=[\s>/])[^>]*>.*?</w:p>", tc_xml, flags=re.S)
         assert p_m is not None
         new_p = replace_p_single_run(p_m.group(0), new_txt)
         parts.append(tc_xml[:p_m.start()] + new_p + tc_xml[p_m.end():])
         last = tc_m.end()
-    parts.append(first_tr[last:])
-    new_tr = "".join(parts)
-
-    return tbl_xml[:span_start] + new_tr + tbl_xml[span_end:]
+    parts.append(tr_xml[last:])
+    return "".join(parts)
 
 
-def replace_cell_text(tbl_xml: str, row_idx: int, col_idx: int, new_txt: str) -> str:
+def replace_table_rows_loop(
+    tbl_xml: str,
+    row_start: int,
+    row_end_inclusive: int,
+    loop_var: str,
+    loop_expr: str,
+    cell_texts: list[str],
+) -> str:
+    """
+    Create a vertical docx-templates table-row loop using 3 <w:tr> rows:
+      Row 1: {{FOR loop_var IN loop_expr}} (in cell 0, empty remaining cells)
+      Row 2: data row with cell_texts (exact template styling preserved)
+      Row 3: {{END-FOR loop_var}} (in cell 0, empty remaining cells)
+    docx-templates strips the marker rows and repeats Row 2 vertically.
+    (Putting FOR and END-FOR on the SAME row creates a horizontal column loop!)
+    """
+    trs = list(re.finditer(r"<w:tr\b.*?</w:tr>", tbl_xml, flags=re.S))
+    first_tr = trs[row_start].group(0)
+    span_start = trs[row_start].start()
+    span_end = trs[row_end_inclusive].end()
+
+    empty_rest = [""] * (len(cell_texts) - 1)
+    for_tr = build_tr_with_texts(first_tr, [f"{{{{FOR {loop_var} IN {loop_expr}}}}}", *empty_rest])
+    data_tr = build_tr_with_texts(first_tr, cell_texts)
+    end_tr = build_tr_with_texts(first_tr, [f"{{{{END-FOR {loop_var}}}}}", *empty_rest])
+
+    return tbl_xml[:span_start] + for_tr + data_tr + end_tr + tbl_xml[span_end:]
+
+
+def replace_cell_text(tbl_xml: str, row_idx: int, col_idx: int, new_txt: str, p_idx: int = 0) -> str:
     trs = list(re.finditer(r"<w:tr\b.*?</w:tr>", tbl_xml, flags=re.S))
     tr_m = trs[row_idx]
     tr_xml = tr_m.group(0)
     tcs = list(re.finditer(r"<w:tc\b.*?</w:tc>", tr_xml, flags=re.S))
     tc_m = tcs[col_idx]
     tc_xml = tc_m.group(0)
-    p_m = re.search(r"<w:p(?=[\s>/])[^>]*>.*?</w:p>", tc_xml, flags=re.S)
-    assert p_m is not None
+    ps = list(re.finditer(r"<w:p(?=[\s>/])[^>]*>.*?</w:p>", tc_xml, flags=re.S))
+    assert ps, "No <w:p> inside table cell"
+    p_m = ps[p_idx]
     new_p = replace_p_single_run(p_m.group(0), new_txt)
     new_tc = tc_xml[:p_m.start()] + new_p + tc_xml[p_m.end():]
     new_tr = tr_xml[:tc_m.start()] + new_tc + tr_xml[tc_m.end():]
@@ -227,14 +248,16 @@ def tag_budget(xml: str) -> str:
         b_tbl,
         1,
         5,
+        "item",
+        "items",
         [
-            "{{FOR item IN items}}{{$item.sr}}",
+            "{{$item.sr}}",
             "{{$item.description}}",
             "{{$item.utilizationFormatted}}",
-            "{{$item.receiptLink}}{{END-FOR item}}",
+            "{{$item.receiptLink}}",
         ],
     )
-    b_tbl = replace_cell_text(b_tbl, 2, 1, "₹ {{totalExpenditureFormatted}}")
+    b_tbl = replace_cell_text(b_tbl, -1, 1, "₹ {{totalExpenditureFormatted}}")
     body = body[:bs] + b_tbl + body[be:]
     xml = xml[:m_body.start(2)] + body + xml[m_body.end(2):]
 
@@ -277,11 +300,13 @@ def tag_closing_meeting(xml: str) -> str:
         a_tbl,
         1,
         5,
+        "att",
+        "attendance",
         [
-            "{{FOR att IN attendance}}{{$att.sr}}",
+            "{{$att.sr}}",
             "{{$att.name}}",
             "{{$att.designation}}",
-            "{{END-FOR att}}",
+            "",
         ],
     )
     body = body[:as_] + a_tbl + body[ae:]
@@ -302,16 +327,34 @@ def tag_feedback(xml: str) -> str:
         f_tbl,
         1,
         5,
+        "row",
+        "criteria",
         [
-            "{{FOR row IN criteria}}{{$row.sr}}",
+            "{{$row.sr}}",
             "{{$row.label}}",
-            "{{$row.c1}}",
-            "{{$row.c2}}",
-            "{{$row.c3}}",
-            "{{$row.c4}}",
-            "{{$row.c5}}{{END-FOR row}}",
+            "{{$row.c1 ? '✓' : '•'}}",
+            "{{$row.c2 ? '✓' : '•'}}",
+            "{{$row.c3 ? '✓' : '•'}}",
+            "{{$row.c4 ? '✓' : '•'}}",
+            "{{$row.c5 ? '✓' : '•'}}",
         ],
     )
+    # Strip <w:numPr> from the 5 rating cells so Word doesn't prepend an extra bullet dot next to ✓ or •
+    f_trs = list(re.finditer(r"<w:tr\b.*?</w:tr>", f_tbl, flags=re.S))
+    data_tr_m = f_trs[2]  # row 0 = header, row 1 = FOR, row 2 = data, row 3 = END-FOR
+    data_tr_xml = data_tr_m.group(0)
+    tcs = list(re.finditer(r"<w:tc\b.*?</w:tc>", data_tr_xml, flags=re.S))
+    tc_parts = []
+    tc_last = 0
+    for idx_tc, tc_m in enumerate(tcs):
+        tc_parts.append(data_tr_xml[tc_last:tc_m.start()])
+        tc_xml = tc_m.group(0)
+        if idx_tc >= 2:
+            tc_xml = re.sub(r"<w:numPr\b.*?</w:numPr>", "", tc_xml, flags=re.S)
+        tc_parts.append(tc_xml)
+        tc_last = tc_m.end()
+    tc_parts.append(data_tr_xml[tc_last:])
+    f_tbl = f_tbl[:data_tr_m.start()] + "".join(tc_parts) + f_tbl[data_tr_m.end():]
     body = body[:fs] + f_tbl + body[fe:]
     xml = xml[:m_body.start(2)] + body + xml[m_body.end(2):]
 
@@ -332,7 +375,30 @@ def tag_notice(xml: str) -> str:
     xml = replace_text_in_matching_p(xml, "[Insert Date]", lambda p: replace_p_label_value(p, "Date: ", "{{noticeDate}}"))
     xml = replace_text_in_matching_p(xml, "[Insert Audience]", lambda p: replace_p_label_value(p, "To: ", "{{audience}}"))
     xml = replace_text_in_matching_p(xml, "[Insert Subject]", lambda p: replace_p_label_value(p, "Subject: ", "{{subject}}"))
-    xml = replace_text_in_matching_p(xml, "[This is to inform all students", lambda p: replace_p_single_run(p, "{{bodyText}}"))
+
+    # Replace body paragraph with a real paragraph loop (avoids <w:br/> justification stretch)
+    # and trim excessive trailing empty spacer paragraphs so typical 2-3 paragraph notices stay on page 1.
+    m_body = re.search(r"(<w:body\b[^>]*>)(.*)(</w:body>)", xml, flags=re.S)
+    body = m_body.group(2)
+    items = find_top_level(body)
+    b_idx = next(i for i, it in enumerate(items) if it[0] == "p" and "[This is to inform all students" in get_p_text(it[3]))
+    sig_tbl_idx = next(i for i, it in enumerate(items) if it[0] == "tbl" and "Club Advisor" in get_p_text(it[3]))
+    ref_p = items[b_idx][3]
+    # Add comfortable spacing after each generated paragraph
+    ref_p_spaced = ref_p
+    if "<w:spacing" not in extract_ppr(ref_p_spaced):
+        ref_p_spaced = ref_p_spaced.replace("<w:pPr>", '<w:pPr><w:spacing w:after="160" w:line="276" w:lineRule="auto"/>', 1)
+    body_loop = (
+        make_loop_marker_p(ref_p, "{{FOR para IN bodyParagraphs}}")
+        + replace_p_single_run(ref_p_spaced, "{{$para}}")
+        + make_loop_marker_p(ref_p, "{{END-FOR para}}")
+    )
+    # Keep 8 spacer paragraphs before signature table (was 16) so 1-3 paragraphs fit cleanly on 1 page
+    spacers = [it[3] for it in items[b_idx + 1 : sig_tbl_idx]]
+    kept_spacers = "".join(spacers[:8])
+    body = replace_top_level_span(body, b_idx, sig_tbl_idx - 1, body_loop + kept_spacers)
+    xml = xml[:m_body.start(2)] + body + xml[m_body.end(2):]
+
     xml = replace_text_in_matching_p(xml, "Prof. Yugashree Pawar", lambda p: replace_p_single_run(p, "{{advisorName}}"))
     xml = replace_text_in_matching_p(xml, "Dr. Vishvas Kalunge", lambda p: replace_p_single_run(p, "{{sdpHeadName}}"))
     xml = replace_text_in_matching_p(xml, "Dr. Abhijit Dandavate", lambda p: replace_p_single_run(p, "{{principalName}}"))
@@ -364,14 +430,16 @@ def tag_project_proposal(xml: str) -> str:
         b_tbl,
         1,
         3,
+        "b",
+        "budgetItems",
         [
-            "{{FOR b IN budgetItems}}{{$b.description}}",
+            "{{$b.description}}",
             "{{$b.quantity}}",
             "{{$b.unitCost}}",
-            "{{$b.totalCost}}{{END-FOR b}}",
+            "{{$b.totalCost}}",
         ],
     )
-    b_tbl = replace_cell_text(b_tbl, 2, 2, "{{totalFinancialRequest}}")
+    b_tbl = replace_cell_text(b_tbl, -1, 2, "{{totalFinancialRequest}}")
     body = body[:bs] + b_tbl + body[be:]
 
     # Re-scan to collapse milestone Phase 1..4 into a paragraph loop
@@ -394,6 +462,13 @@ def tag_project_proposal(xml: str) -> str:
     xml = replace_text_in_matching_p(xml, "System Architecture Diagram:", lambda p: replace_p_label_value(p, "System Architecture Diagram: ", "{{architectureDiagramNote}}"))
     xml = replace_text_in_matching_p(xml, "Circuit Schematic &amp; Wiring Diagram:", lambda p: replace_p_label_value(p, "Circuit Schematic &amp; Wiring Diagram: ", "{{circuitSchematicNote}}"))
     xml = replace_text_in_matching_p(xml, "Physical Prototype / CAD Visuals:", lambda p: replace_p_label_value(p, "Physical Prototype / CAD Visuals: ", "{{prototypeVisualsNote}}"))
+    # Strip orphan unclosed HYPERLINK field code left at end of "6. References & External Resources" heading
+    # in the official template (its matching fldChar end sat inside the first bullet we replace below).
+    xml = re.sub(
+        r'<w:r\b[^>]*><w:fldChar w:fldCharType="begin"/><w:instrText[^>]*>\s*HYPERLINK\s+[^<]*</w:instrText><w:fldChar w:fldCharType="separate"/></w:r>',
+        "",
+        xml,
+    )
     xml = replace_text_in_matching_p(xml, "System Architecture &amp; Visual Blueprints:", lambda p: replace_p_label_value(p, "System Architecture &amp; Visual Blueprints: ", "{{architectureBlueprintsLink}}"))
     xml = replace_text_in_matching_p(xml, "Demonstration &amp; Proof-of-Concept Videos:", lambda p: replace_p_label_value(p, "Demonstration &amp; Proof-of-Concept Videos: ", "{{demoVideoLink}}"))
     xml = replace_text_in_matching_p(xml, "Academic Papers &amp; Technical Literature:", lambda p: replace_p_label_value(p, "Academic Papers &amp; Technical Literature: ", "{{academicPapersLink}}"))
@@ -458,10 +533,10 @@ def tag_report(xml: str) -> str:
     items = find_top_level(body)
     tbls = [(i, it) for i, it in enumerate(items) if it[0] == "tbl"]
     _, (_, ps, pe, p_tbl) = tbls[1]
-    p_tbl = replace_cell_text(p_tbl, 0, 0, "{{IF hasPhoto1}}{{IMAGE photo1()}}{{photo1Caption}}{{ELSE}}Photo 1{{END-IF}}")
-    p_tbl = replace_cell_text(p_tbl, 0, 1, "{{IF hasPhoto2}}{{IMAGE photo2()}}{{photo2Caption}}{{ELSE}}Photo 2{{END-IF}}")
-    p_tbl = replace_cell_text(p_tbl, 1, 0, "{{IF hasPhoto3}}{{IMAGE photo3()}}{{photo3Caption}}{{ELSE}}Photo 3{{END-IF}}")
-    p_tbl = replace_cell_text(p_tbl, 1, 1, "{{IF hasPhoto4}}{{IMAGE photo4()}}{{photo4Caption}}{{ELSE}}Photo 4{{END-IF}}")
+    p_tbl = replace_cell_text(p_tbl, 0, 0, "{{IF hasPhoto1}}{{IMAGE photo1()}}{{photo1Caption}}{{END-IF}}{{IF !hasPhoto1}}Photo 1{{END-IF}}", p_idx=-1)
+    p_tbl = replace_cell_text(p_tbl, 0, 1, "{{IF hasPhoto2}}{{IMAGE photo2()}}{{photo2Caption}}{{END-IF}}{{IF !hasPhoto2}}Photo 2{{END-IF}}", p_idx=-1)
+    p_tbl = replace_cell_text(p_tbl, 1, 0, "{{IF hasPhoto3}}{{IMAGE photo3()}}{{photo3Caption}}{{END-IF}}{{IF !hasPhoto3}}Photo 3{{END-IF}}", p_idx=-1)
+    p_tbl = replace_cell_text(p_tbl, 1, 1, "{{IF hasPhoto4}}{{IMAGE photo4()}}{{photo4Caption}}{{END-IF}}{{IF !hasPhoto4}}Photo 4{{END-IF}}", p_idx=-1)
     body = body[:ps] + p_tbl + body[pe:]
 
     xml = xml[:m_body.start(2)] + body + xml[m_body.end(2):]

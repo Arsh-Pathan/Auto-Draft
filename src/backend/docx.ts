@@ -194,12 +194,14 @@ function buildViewModel(
 
     case "notice": {
       const d = payload.data as NoticeData;
+      const bodyParagraphs = (d.bodyParagraphs || []).filter((p) => p && p.trim());
       return {
         ...base,
         noticeDate: formatDateShort(d.date),
         audience: d.audience || "",
         subject: d.subject || "",
-        bodyText: (d.bodyParagraphs || []).filter(Boolean).join("\n\n"),
+        bodyParagraphs: bodyParagraphs.length > 0 ? bodyParagraphs : [""],
+        bodyText: bodyParagraphs.join("\n\n"),
       };
     }
 
