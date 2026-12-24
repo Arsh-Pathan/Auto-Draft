@@ -1,6 +1,7 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import JSZip from "jszip";
 import {
   AlignmentType,
   BorderStyle,
@@ -10,6 +11,7 @@ import {
   PageOrientation,
   Paragraph,
   ShadingType,
+  TabStopType,
   Table,
   TableCell,
   TableRow,
@@ -38,8 +40,8 @@ import { formatDateShort, formatINR } from "@/lib/utils";
 import { scaleToMaxWidth, type ProcessedImage } from "@/services/imagePipeline";
 
 const FONT = "Arial";
+const CONTENT_W = 9029; // A4 (11909 twips) - 2 x 1-inch margins (1440 twips each)
 const THIN_BORDER = { style: BorderStyle.SINGLE, size: 8, color: "000000" };
-const NIL_BORDER = { style: BorderStyle.NIL, size: 0, color: "auto" };
 
 const ALL_BORDERS = {
   top: THIN_BORDER,
@@ -48,14 +50,9 @@ const ALL_BORDERS = {
   right: THIN_BORDER,
 };
 
-const NO_BORDERS = {
-  top: NIL_BORDER,
-  bottom: NIL_BORDER,
-  left: NIL_BORDER,
-  right: NIL_BORDER,
-  insideHorizontal: NIL_BORDER,
-  insideVertical: NIL_BORDER,
-};
+function dxa(pct: number): number {
+  return Math.round((CONTENT_W * pct) / 100);
+}
 
 function p(
   text: string,
@@ -134,7 +131,7 @@ function cell(
   } = {}
 ): TableCell {
   return new TableCell({
-    width: opts.width ? { size: opts.width, type: WidthType.PERCENTAGE } : undefined,
+    width: opts.width ? { size: dxa(opts.width), type: WidthType.DXA } : undefined,
     columnSpan: opts.colSpan,
     rowSpan: opts.rowSpan,
     verticalAlign: VerticalAlign.CENTER,
@@ -178,13 +175,14 @@ async function buildMasthead(payload: DocumentPayload): Promise<Table> {
   } catch { /* ignore */ }
 
   return new Table({
-    width: { size: 100, type: WidthType.PERCENTAGE },
+    width: { size: CONTENT_W, type: WidthType.DXA },
+    columnWidths: [dxa(23), dxa(27), dxa(26), dxa(24)],
     borders: ALL_BORDERS,
     rows: [
       new TableRow({
         children: [
           new TableCell({
-            width: { size: 23, type: WidthType.PERCENTAGE },
+            width: { size: dxa(23), type: WidthType.DXA },
             rowSpan: 4,
             verticalAlign: VerticalAlign.CENTER,
             borders: ALL_BORDERS,
@@ -205,7 +203,7 @@ async function buildMasthead(payload: DocumentPayload): Promise<Table> {
             ],
           }),
           new TableCell({
-            width: { size: 53, type: WidthType.PERCENTAGE },
+            width: { size: dxa(53), type: WidthType.DXA },
             columnSpan: 2,
             verticalAlign: VerticalAlign.CENTER,
             borders: ALL_BORDERS,
@@ -226,7 +224,7 @@ async function buildMasthead(payload: DocumentPayload): Promise<Table> {
             ],
           }),
           new TableCell({
-            width: { size: 24, type: WidthType.PERCENTAGE },
+            width: { size: dxa(24), type: WidthType.DXA },
             rowSpan: 4,
             verticalAlign: VerticalAlign.CENTER,
             borders: ALL_BORDERS,
@@ -290,53 +288,64 @@ async function buildMasthead(payload: DocumentPayload): Promise<Table> {
 function buildSignatures(
   items: Array<{ role: string; name: string }>,
   sizePt = 10
-): (Paragraph | Table)[] {
+): Paragraph[] {
   const halfPt = sizePt * 2;
-  // Allocate wider width to whichever column holds a longer slash-separated name (matches official template ['2685','3705','2610'])
-  const widths =
-    items.length === 3
-      ? items.map((s) => (s.name.length > 26 ? 42 : 29))
-      : items.map(() => Math.floor(100 / items.length));
-  const totalW = widths.reduce((a, b) => a + b, 0);
-  const normalized = widths.map((w) => Math.round((w / totalW) * 100));
+  // Pure tab-stopped paragraphs — NO table element, so ZERO boxes or dotted gridlines in Word!
+  if (items.length === 2) {
+    const tabStops = [
+      { type: TabStopType.CENTER, position: Math.round(CONTENT_W * 0.25) },
+      { type: TabStopType.CENTER, position: Math.round(CONTENT_W * 0.75) },
+    ];
+    return [
+      new Paragraph({ spacing: { before: 1200, after: 400 }, children: [] }),
+      new Paragraph({
+        alignment: AlignmentType.LEFT,
+        tabStops,
+        spacing: { after: 40, line: 276 },
+        children: [
+          new TextRun({ text: `\t${items[0].role}\t${items[1].role}`, bold: true, font: FONT, size: halfPt }),
+        ],
+      }),
+      new Paragraph({
+        alignment: AlignmentType.LEFT,
+        tabStops,
+        spacing: { after: 0, line: 276 },
+        children: [
+          new TextRun({ text: `\t${items[0].name}\t${items[1].name}`, font: FONT, size: halfPt }),
+        ],
+      }),
+    ];
+  }
 
+  // 3-signature layout (Left, Center, Right across exact printable width)
+  const tabStops = [
+    { type: TabStopType.CENTER, position: Math.round(CONTENT_W * 0.5) },
+    { type: TabStopType.RIGHT, position: CONTENT_W },
+  ];
   return [
-    // Generous physical signing space matching official templates
     new Paragraph({ spacing: { before: 1200, after: 400 }, children: [] }),
-    new Paragraph({ spacing: { after: 200 }, children: [] }),
-    new Table({
-      width: { size: 100, type: WidthType.PERCENTAGE },
-      borders: NO_BORDERS,
-      rows: [
-        new TableRow({
-          cantSplit: true,
-          children: items.map(
-            (s, idx) =>
-              new TableCell({
-                width: { size: normalized[idx], type: WidthType.PERCENTAGE },
-                borders: {
-                  top: NIL_BORDER,
-                  bottom: NIL_BORDER,
-                  left: NIL_BORDER,
-                  right: NIL_BORDER,
-                },
-                margins: { top: 80, bottom: 80, left: 40, right: 40 },
-                children: [
-                  new Paragraph({
-                    alignment: AlignmentType.CENTER,
-                    spacing: { after: 40 },
-                    children: [
-                      new TextRun({ text: s.role, bold: true, font: FONT, size: halfPt }),
-                    ],
-                  }),
-                  new Paragraph({
-                    alignment: AlignmentType.CENTER,
-                    spacing: { after: 0 },
-                    children: [new TextRun({ text: s.name, font: FONT, size: halfPt })],
-                  }),
-                ],
-              })
-          ),
+    new Paragraph({
+      alignment: AlignmentType.LEFT,
+      tabStops,
+      spacing: { after: 40, line: 276 },
+      children: [
+        new TextRun({
+          text: `${items[0].role}\t${items[1].role}\t${items[2].role}`,
+          bold: true,
+          font: FONT,
+          size: halfPt,
+        }),
+      ],
+    }),
+    new Paragraph({
+      alignment: AlignmentType.LEFT,
+      tabStops,
+      spacing: { after: 0, line: 276 },
+      children: [
+        new TextRun({
+          text: `${items[0].name}\t${items[1].name}\t${items[2].name}`,
+          font: FONT,
+          size: halfPt,
         }),
       ],
     }),
@@ -386,7 +395,7 @@ function buildBudgetUtilization(
     p(d.executiveSummary),
     heading("Budget Breakdown & Utilization"),
     new Table({
-      width: { size: 100, type: WidthType.PERCENTAGE },
+      width: { size: CONTENT_W, type: WidthType.DXA },
       borders: ALL_BORDERS,
       rows: [
         new TableRow({
@@ -472,7 +481,7 @@ function buildClosingMeeting(d: ClosingMeetingData): (Paragraph | Table)[] {
     ...d.managementSuggestions.map((s) => bullet(null, s)),
     heading("Closing Meeting Attendance"),
     new Table({
-      width: { size: 100, type: WidthType.PERCENTAGE },
+      width: { size: CONTENT_W, type: WidthType.DXA },
       borders: ALL_BORDERS,
       rows: [
         new TableRow({
@@ -519,7 +528,7 @@ function buildFeedbackForm(d: FeedbackFormData): (Paragraph | Table)[] {
 
   blocks.push(
     new Table({
-      width: { size: 100, type: WidthType.PERCENTAGE },
+      width: { size: CONTENT_W, type: WidthType.DXA },
       borders: ALL_BORDERS,
       rows: [
         new TableRow({
@@ -632,7 +641,7 @@ function buildProjectProposal(
       "The itemized budgetary breakdown and component requirements for physical hardware, electronic modules, and software services are detailed below:"
     ),
     new Table({
-      width: { size: 100, type: WidthType.PERCENTAGE },
+      width: { size: CONTENT_W, type: WidthType.DXA },
       borders: ALL_BORDERS,
       rows: [
         new TableRow({
@@ -698,7 +707,7 @@ function buildPhotoCell(
 ): TableCell {
   if (!img) {
     return new TableCell({
-      width: { size: 50, type: WidthType.PERCENTAGE },
+      width: { size: dxa(50), type: WidthType.DXA },
       borders: ALL_BORDERS,
       verticalAlign: VerticalAlign.CENTER,
       margins: { top: 480, bottom: 480, left: 100, right: 100 },
@@ -735,7 +744,7 @@ function buildPhotoCell(
     );
   }
   return new TableCell({
-    width: { size: 50, type: WidthType.PERCENTAGE },
+    width: { size: dxa(50), type: WidthType.DXA },
     borders: ALL_BORDERS,
     verticalAlign: VerticalAlign.CENTER,
     margins: { top: 80, bottom: 80, left: 80, right: 80 },
@@ -772,7 +781,7 @@ function buildReport(
     heading("5. Participant Outcomes & Feedback"),
     p(d.outcomesSummary, { align: AlignmentType.CENTER, after: 120 }),
     new Table({
-      width: { size: 100, type: WidthType.PERCENTAGE },
+      width: { size: CONTENT_W, type: WidthType.DXA },
       borders: ALL_BORDERS,
       rows: [
         new TableRow({
@@ -818,7 +827,7 @@ function buildOptionalPhotoSection(
   return [
     heading("Attached Images / Supporting Media"),
     new Table({
-      width: { size: 100, type: WidthType.PERCENTAGE },
+      width: { size: CONTENT_W, type: WidthType.DXA },
       borders: ALL_BORDERS,
       rows,
     }),
@@ -914,5 +923,26 @@ export async function buildDocx(
     ],
   });
 
-  return Buffer.from(await Packer.toBuffer(doc));
+  const rawBuf = Buffer.from(await Packer.toBuffer(doc));
+
+  // Ensure every <wp:docPr id="..."> is unique (Microsoft Word flags duplicate IDs as unreadable content)
+  try {
+    const zip = await JSZip.loadAsync(rawBuf);
+    const docXmlFile = zip.file("word/document.xml");
+    if (docXmlFile) {
+      const xml = await docXmlFile.async("string");
+      let seq = 0;
+      const fixedXml = xml.replace(/<wp:docPr\b([^>]*?)id="\d+"/g, (_m, pre) => {
+        seq += 1;
+        return `<wp:docPr${pre}id="${seq}"`;
+      });
+      if (seq > 0) {
+        zip.file("word/document.xml", fixedXml);
+        return Buffer.from(await zip.generateAsync({ type: "nodebuffer" }));
+      }
+    }
+  } catch {
+    // Return raw buffer if post-processing fails
+  }
+  return rawBuf;
 }
