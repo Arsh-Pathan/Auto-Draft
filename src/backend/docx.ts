@@ -39,7 +39,7 @@ import { scaleToMaxWidth, type ProcessedImage } from "@/services/imagePipeline";
 
 const FONT = "Arial";
 const THIN_BORDER = { style: BorderStyle.SINGLE, size: 8, color: "000000" };
-const NONE_BORDER = { style: BorderStyle.NONE, size: 0, color: "FFFFFF" };
+const NIL_BORDER = { style: BorderStyle.NIL, size: 0, color: "auto" };
 
 const ALL_BORDERS = {
   top: THIN_BORDER,
@@ -49,12 +49,12 @@ const ALL_BORDERS = {
 };
 
 const NO_BORDERS = {
-  top: NONE_BORDER,
-  bottom: NONE_BORDER,
-  left: NONE_BORDER,
-  right: NONE_BORDER,
-  insideHorizontal: NONE_BORDER,
-  insideVertical: NONE_BORDER,
+  top: NIL_BORDER,
+  bottom: NIL_BORDER,
+  left: NIL_BORDER,
+  right: NIL_BORDER,
+  insideHorizontal: NIL_BORDER,
+  insideVertical: NIL_BORDER,
 };
 
 function p(
@@ -291,8 +291,15 @@ function buildSignatures(
   items: Array<{ role: string; name: string }>,
   sizePt = 10
 ): (Paragraph | Table)[] {
-  const pct = Math.floor(100 / items.length);
   const halfPt = sizePt * 2;
+  // Allocate wider width to whichever column holds a longer slash-separated name (matches official template ['2685','3705','2610'])
+  const widths =
+    items.length === 3
+      ? items.map((s) => (s.name.length > 26 ? 42 : 29))
+      : items.map(() => Math.floor(100 / items.length));
+  const totalW = widths.reduce((a, b) => a + b, 0);
+  const normalized = widths.map((w) => Math.round((w / totalW) * 100));
+
   return [
     // Generous physical signing space matching official templates
     new Paragraph({ spacing: { before: 1200, after: 400 }, children: [] }),
@@ -304,11 +311,16 @@ function buildSignatures(
         new TableRow({
           cantSplit: true,
           children: items.map(
-            (s) =>
+            (s, idx) =>
               new TableCell({
-                width: { size: pct, type: WidthType.PERCENTAGE },
-                borders: NO_BORDERS,
-                margins: { top: 80, bottom: 80, left: 60, right: 60 },
+                width: { size: normalized[idx], type: WidthType.PERCENTAGE },
+                borders: {
+                  top: NIL_BORDER,
+                  bottom: NIL_BORDER,
+                  left: NIL_BORDER,
+                  right: NIL_BORDER,
+                },
+                margins: { top: 80, bottom: 80, left: 40, right: 40 },
                 children: [
                   new Paragraph({
                     alignment: AlignmentType.CENTER,
