@@ -78,7 +78,7 @@ function p(
         text,
         bold: opts.bold,
         font: FONT,
-        size: opts.size ?? 21, // 10.5pt
+        size: opts.size ?? 22, // 11pt exact template default
         color: opts.color,
       }),
     ],
@@ -88,10 +88,10 @@ function p(
 function heading(text: string): Paragraph {
   return p(text, {
     bold: true,
-    size: 22,
+    size: 22, // 11pt bold exact template heading size
     align: AlignmentType.LEFT,
-    before: 200,
-    after: 80,
+    before: 240,
+    after: 100,
     keepNext: true,
   });
 }
@@ -99,10 +99,10 @@ function heading(text: string): Paragraph {
 function title(text: string): Paragraph {
   return p(text, {
     bold: true,
-    size: 26,
+    size: 24, // 12pt bold exact template title size
     align: AlignmentType.CENTER,
-    before: 100,
-    after: 200,
+    before: 120,
+    after: 240,
     keepNext: true,
   });
 }
@@ -110,13 +110,13 @@ function title(text: string): Paragraph {
 function bullet(label: string | null, text: string, level = 0): Paragraph {
   const children: TextRun[] = [];
   if (label) {
-    children.push(new TextRun({ text: label, bold: true, font: FONT, size: 21 }));
+    children.push(new TextRun({ text: label, bold: true, font: FONT, size: 22 }));
   }
-  children.push(new TextRun({ text, font: FONT, size: 21 }));
+  children.push(new TextRun({ text, font: FONT, size: 22 }));
   return new Paragraph({
     bullet: { level },
     alignment: AlignmentType.JUSTIFIED,
-    spacing: { after: 60, line: 276 },
+    spacing: { after: 80, line: 276 },
     children,
   });
 }
@@ -287,10 +287,16 @@ async function buildMasthead(payload: DocumentPayload): Promise<Table> {
   });
 }
 
-function buildSignatures(items: Array<{ role: string; name: string }>): (Paragraph | Table)[] {
+function buildSignatures(
+  items: Array<{ role: string; name: string }>,
+  sizePt = 10
+): (Paragraph | Table)[] {
   const pct = Math.floor(100 / items.length);
+  const halfPt = sizePt * 2;
   return [
-    new Paragraph({ spacing: { after: 500 }, children: [] }),
+    // Generous physical signing space matching official templates
+    new Paragraph({ spacing: { before: 1200, after: 400 }, children: [] }),
+    new Paragraph({ spacing: { after: 200 }, children: [] }),
     new Table({
       width: { size: 100, type: WidthType.PERCENTAGE },
       borders: NO_BORDERS,
@@ -302,14 +308,19 @@ function buildSignatures(items: Array<{ role: string; name: string }>): (Paragra
               new TableCell({
                 width: { size: pct, type: WidthType.PERCENTAGE },
                 borders: NO_BORDERS,
+                margins: { top: 80, bottom: 80, left: 60, right: 60 },
                 children: [
                   new Paragraph({
                     alignment: AlignmentType.CENTER,
-                    children: [new TextRun({ text: s.role, bold: true, font: FONT, size: 20 })],
+                    spacing: { after: 40 },
+                    children: [
+                      new TextRun({ text: s.role, bold: true, font: FONT, size: halfPt }),
+                    ],
                   }),
                   new Paragraph({
                     alignment: AlignmentType.CENTER,
-                    children: [new TextRun({ text: s.name, font: FONT, size: 20 })],
+                    spacing: { after: 0 },
+                    children: [new TextRun({ text: s.name, font: FONT, size: halfPt })],
                   }),
                 ],
               })
@@ -657,11 +668,14 @@ function buildProjectProposal(
     bullet("Academic Papers & Technical Literature: ", d.academicPapersLink || "Not provided"),
     bullet("Software Libraries & Datasheets: ", d.librariesDatasheetsLink || "Not provided"),
     p(d.conclusion, { before: 140 }),
-    ...buildSignatures([
-      { role: DEFAULT_SIGNATORIES.technicalLeadRole, name: sig.technicalLeadName },
-      { role: DEFAULT_SIGNATORIES.advisorRole, name: sig.advisorName },
-      { role: DEFAULT_SIGNATORIES.sdpHeadRole, name: sig.sdpHeadName },
-    ]),
+    ...buildSignatures(
+      [
+        { role: DEFAULT_SIGNATORIES.technicalLeadRole, name: sig.technicalLeadName },
+        { role: DEFAULT_SIGNATORIES.advisorRole, name: sig.advisorName },
+        { role: DEFAULT_SIGNATORIES.sdpHeadRole, name: sig.sdpHeadName },
+      ],
+      9 // Exact 9pt signature font size in Project Proposal template
+    ),
   ];
 }
 
@@ -855,7 +869,7 @@ export async function buildDocx(
     styles: {
       default: {
         document: {
-          run: { font: FONT, size: 21 },
+          run: { font: FONT, size: 22 }, // 11pt exact default
           paragraph: { spacing: { line: 276 } },
         },
       },
@@ -870,12 +884,12 @@ export async function buildDocx(
               height: 16834,
             },
             margin: {
-              top: 1080,
-              bottom: 1080,
-              left: 1140,
-              right: 1140,
-              header: 540,
-              footer: 540,
+              top: 1440,
+              bottom: 1440,
+              left: 1440,
+              right: 1440,
+              header: 720,
+              footer: 720,
             },
           },
         },

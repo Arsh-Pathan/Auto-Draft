@@ -1,7 +1,7 @@
 export const DOCUMENT_CSS = `
   @page {
     size: A4 portrait;
-    margin: 15mm 16mm 16mm 16mm;
+    margin: 25.4mm;
   }
 
   * { box-sizing: border-box; }
@@ -11,8 +11,8 @@ export const DOCUMENT_CSS = `
     padding: 0;
     color: #000000;
     font-family: Arial, "Helvetica Neue", Helvetica, sans-serif;
-    font-size: 10.5pt;
-    line-height: 1.42;
+    font-size: 11pt;
+    line-height: 1.15;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
@@ -27,7 +27,7 @@ export const DOCUMENT_CSS = `
       min-height: 297mm;
       margin: 0 auto;
       background: #ffffff;
-      padding: 15mm 16mm 16mm 16mm;
+      padding: 25.4mm;
       box-shadow: 0 10px 30px rgba(15, 23, 42, 0.14);
       border-radius: 2px;
     }
@@ -101,41 +101,41 @@ export const DOCUMENT_CSS = `
   /* ── Document Title & Headings ── */
   h1.doc-title {
     text-align: center;
-    font-size: 13pt;
+    font-size: 12pt;
     font-weight: 700;
-    margin: 6pt 0 14pt;
-    letter-spacing: 0.4px;
+    margin: 8pt 0 16pt;
+    letter-spacing: 0.3px;
     text-transform: uppercase;
   }
   h1.doc-title.normal-case {
     text-transform: none;
-    font-size: 14pt;
+    font-size: 12pt;
   }
 
   h2.section-heading {
     font-size: 11pt;
     font-weight: 700;
-    margin: 13pt 0 5pt;
+    margin: 14pt 0 6pt;
     color: #000000;
     page-break-after: avoid;
   }
 
   p {
-    margin: 0 0 7pt;
+    margin: 0 0 8pt;
     text-align: justify;
-    font-size: 10.5pt;
+    font-size: 11pt;
   }
   p.left { text-align: left; }
   p.center { text-align: center; }
 
   ul.clean-list {
-    margin: 2pt 0 8pt 18pt;
+    margin: 2pt 0 9pt 18pt;
     padding: 0;
   }
   ul.clean-list li {
-    margin-bottom: 4pt;
+    margin-bottom: 5pt;
     text-align: justify;
-    font-size: 10.5pt;
+    font-size: 11pt;
   }
 
   /* ── Data Tables ── */
@@ -220,7 +220,7 @@ export const DOCUMENT_CSS = `
   table.signatures {
     width: 100%;
     border-collapse: collapse;
-    margin-top: 46pt;
+    margin-top: 84pt;
     table-layout: fixed;
     page-break-inside: avoid;
   }
